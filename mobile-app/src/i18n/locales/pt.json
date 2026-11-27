@@ -118,10 +118,10 @@
   },
   "grid": {
     "title": "Como funciona a grelha",
-    "points": "Pontos de confiança → teto",
+    "points": "Nível de confiança → plafond",
     "amount": "Montante pedido → prazo de reembolso",
     "intro": "Quanto mais pontos de confiança tiveres, mais alto é o teu teto de ajuda.",
-    "rowPoints": "{{count}} pontos ou mais",
+    "rowPoints": "Nível {{count}} ou mais",
     "rowFrom": "A partir de {{amount}} FCFA",
     "rowDays": "{{days}} dias",
     "you": "← tu",
@@ -129,7 +129,8 @@
     "durationNote": "Um montante fica ligado ao escalão imediatamente inferior.",
     "ceilingBasis": "O teu plafond é calculado com os teus pontos reais: {{points}}. A linha destacada é o teu escalão de plafond.",
     "trustBoostNote": "O teu nível de confiança apresentado inclui o bónus AIFI+ (+20). Este bónus não aumenta o teu plafond.",
-    "trustLevelNote": "O teu nível de confiança: {{points}} pontos. O escalão destacado é o teu plafond atual, calculado com os teus pontos reais."
+    "trustLevelNote": "O teu nível de confiança: {{points}} pontos. O escalão destacado é o teu plafond atual, calculado com os teus pontos reais.",
+    "yourLevel": "O teu nível de confiança é {{points}}: o teu plafond corresponde ao escalão de {{tier}} pontos."
   },
   "community": {
     "title": "Junta-te à comunidade",

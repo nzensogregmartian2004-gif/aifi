@@ -92,7 +92,8 @@ export default function DashboardScreen({ navigation }) {
     setRefreshing(false);
   }
 
-  const loans = data?.loans || [];
+  // Prêts en cours avec un reste à payer : même source que le total (serveur).
+  const loans = (data?.loans || []).filter((l) => l.remaining > 0);
 
   return (
     <>
@@ -138,9 +139,6 @@ export default function DashboardScreen({ navigation }) {
             <Text style={styles.trustLabel}>{t("dashboard.trustLevel")}</Text>
             <Text style={styles.trustValue}>{data.trustLevel}</Text>
           </View>
-          <View style={styles.pointsPill}>
-            <Text style={styles.pointsPillText}>{data.points} pts</Text>
-          </View>
         </View>
       )}
 
@@ -174,8 +172,8 @@ export default function DashboardScreen({ navigation }) {
               remboursements et avances. Jamais négative. */}
           <Card>
             <Text style={styles.debtLabel}>{t("dashboard.totalDebt", "Dette totale")}</Text>
-            <Text style={[styles.debtValue, data.totalDebt > 0 && { color: colors.danger }]}>
-              {money(data.totalDebt)} FCFA
+            <Text style={[styles.debtValue, data?.totalDebt > 0 && { color: colors.danger }]}>
+              {money(data?.totalDebt || 0)} FCFA
             </Text>
 
             {loans.length === 0 ? (

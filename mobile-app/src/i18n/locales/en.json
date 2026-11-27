@@ -118,10 +118,10 @@
   },
   "grid": {
     "title": "How the grid works",
-    "points": "Trust points → ceiling",
+    "points": "Trust level → ceiling",
     "amount": "Requested amount → repayment period",
     "intro": "The more trust points you have, the higher your aid ceiling.",
-    "rowPoints": "{{count}} points and more",
+    "rowPoints": "Level {{count}} and up",
     "rowFrom": "From {{amount}} FCFA",
     "rowDays": "{{days}} days",
     "you": "← you",
@@ -129,7 +129,8 @@
     "durationNote": "An amount falls under the tier immediately below it.",
     "ceilingBasis": "Your ceiling is based on your real points: {{points}}. The highlighted row is your ceiling tier.",
     "trustBoostNote": "Your displayed trust level includes the AIFI+ bonus (+20). This bonus does not increase your ceiling.",
-    "trustLevelNote": "Your trust level: {{points}} points. The highlighted tier is your current ceiling, based on your real points."
+    "trustLevelNote": "Your trust level: {{points}} points. The highlighted tier is your current ceiling, based on your real points.",
+    "yourLevel": "Your trust level is {{points}}: your ceiling matches the {{tier}}-point tier."
   },
   "community": {
     "title": "Join the community",

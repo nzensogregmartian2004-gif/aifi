@@ -26,6 +26,9 @@ export default function PointsGridCard({ points, ceilingPoints, freePointsCap, i
     <Card style={styles.card}>
       <Text style={styles.title}>{t("grid.title")}</Text>
       <Text style={styles.intro}>{t("grid.intro")}</Text>
+      {myIdx >= 0 && typeof points === "number" && (
+        <Text style={styles.note}>{t("grid.yourLevel", { points, tier: ceilingTiers[myIdx].minPoints })}</Text>
+      )}
 
       {ceilingTiers.length > 0 && (
         <>

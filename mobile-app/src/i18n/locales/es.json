@@ -118,10 +118,10 @@
   },
   "grid": {
     "title": "Cómo funciona la tabla",
-    "points": "Puntos de confianza → límite",
+    "points": "Nivel de confianza → límite",
     "amount": "Importe solicitado → plazo de devolución",
     "intro": "Cuantos más puntos de confianza tengas, más alto será tu límite de ayuda.",
-    "rowPoints": "{{count}} puntos o más",
+    "rowPoints": "Nivel {{count}} o más",
     "rowFrom": "Desde {{amount}} FCFA",
     "rowDays": "{{days}} días",
     "you": "← tú",
@@ -129,7 +129,8 @@
     "durationNote": "Un importe se asocia al nivel inmediatamente inferior.",
     "ceilingBasis": "Tu límite se calcula con tus puntos reales: {{points}}. La fila resaltada es tu tramo de límite.",
     "trustBoostNote": "Tu nivel de confianza mostrado incluye el bono AIFI+ (+20). Este bono no aumenta tu límite.",
-    "trustLevelNote": "Tu nivel de confianza: {{points}} puntos. El tramo resaltado es tu límite actual, calculado con tus puntos reales."
+    "trustLevelNote": "Tu nivel de confianza: {{points}} puntos. El tramo resaltado es tu límite actual, calculado con tus puntos reales.",
+    "yourLevel": "Tu nivel de confianza es {{points}}: tu límite corresponde al tramo de {{tier}} puntos."
   },
   "community": {
     "title": "Únete a la comunidad",

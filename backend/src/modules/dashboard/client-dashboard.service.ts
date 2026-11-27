@@ -1,6 +1,5 @@
 import { prisma } from "../../db/client";
 import { effectivePoints } from "../ceilings/ceiling.service";
-import { displayedTrust } from "../finance/rules";
 import { getAvailableCeiling } from "../aid-requests/aid-request.service";
 import { getWalletBalance } from "../wallet/wallet.service";
 import { isPremiumActive, remainingDue } from "../finance/trust";
@@ -61,13 +60,15 @@ export async function getClientDashboard(userId: string) {
   const aidRequestsCount = await prisma.aidRequest.count({ where: { userId } });
   const walletBalance = await getWalletBalance(userId);
   const ceilingAvailable = Math.max(0, await getAvailableCeiling(userId));
+  // Source unique du niveau de confiance : affiché en haut, dans le cercle, et utilisé pour le palier.
+  const trust = effectivePoints(user.points, user.isPremium, settings.freePointsCap);
 
   return {
     name: user.name,
     referralCode: user.referralCode,
-    trustLevel: getTrustLevel(displayedTrust(user.points, user.isPremium)),
+    trustLevel: getTrustLevel(trust),
     // Niveau affiché = points réels + bonus AIFI+ : même valeur que le plafond.
-    points: displayedTrust(user.points, user.isPremium),
+    points: trust,
     realPoints: user.points,
     isPremium: isPremiumActive(user),
     premiumExpiresAt: user.premiumExpiresAt,
@@ -75,7 +76,7 @@ export async function getClientDashboard(userId: string) {
     ceilingAvailable,
     totalDebt,
     loans,
-    ceilingPoints: effectivePoints(user.points, user.isPremium, settings.freePointsCap),
+    ceilingPoints: trust,
     freePointsCap: settings.freePointsCap,
     aidRequestsCount,
     nextDueDate,

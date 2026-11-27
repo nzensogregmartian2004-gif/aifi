@@ -118,10 +118,10 @@
   },
   "grid": {
     "title": "Comment fonctionne la grille",
-    "points": "Points de confiance → plafond",
+    "points": "Niveau de confiance → plafond",
     "amount": "Montant demandé → durée de remboursement",
     "intro": "Plus tu as de points de confiance, plus ton plafond d'aide est élevé.",
-    "rowPoints": "{{count}} points et plus",
+    "rowPoints": "Niveau {{count}} et plus",
     "rowFrom": "À partir de {{amount}} FCFA",
     "rowDays": "{{days}} jours",
     "you": "← toi",
@@ -129,7 +129,8 @@
     "durationNote": "Un montant est rattaché au palier immédiatement inférieur.",
     "ceilingBasis": "Ton plafond se calcule sur tes points réels : {{points}}. La ligne surlignée est ton palier de plafond.",
     "trustBoostNote": "Ton niveau de confiance affiché inclut le bonus AIFI+ (+20). Ce bonus n'augmente pas ton plafond.",
-    "trustLevelNote": "Ton niveau de confiance : {{points}} points. Le palier surligné est ton plafond actuel, calculé sur tes points réels."
+    "trustLevelNote": "Ton niveau de confiance : {{points}} points. Le palier surligné est ton plafond actuel, calculé sur tes points réels.",
+    "yourLevel": "Ton niveau de confiance est de {{points}} : ton plafond correspond au palier de {{tier}} points."
   },
   "community": {
     "title": "Rejoins la communauté",
