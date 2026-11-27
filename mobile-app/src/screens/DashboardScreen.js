@@ -120,17 +120,9 @@ export default function DashboardScreen({ navigation }) {
           </View>
         </Pressable>
 
-        <Pressable style={styles.bellButton} onPress={() => navigation.navigate("Messages")}>
-          <Ionicons name="chatbubble-ellipses-outline" size={20} color={colors.ink} />
-          {messagesUnread > 0 && (
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>{messagesUnread > 9 ? "9+" : messagesUnread}</Text>
-            </View>
-          )}
-        </Pressable>
-
         <Pressable style={styles.bellButton} onPress={() => navigation.navigate("Notifications")}>
           <Ionicons name="notifications-outline" size={20} color={colors.ink} />
+          {messagesUnread > 0 && <View style={styles.msgDot} />}
           {unread > 0 && (
             <View style={styles.badge}>
               <Text style={styles.badgeText}>{unread > 9 ? "9+" : unread}</Text>
@@ -212,8 +204,11 @@ export default function DashboardScreen({ navigation }) {
             )}
           </Card>
 
+          <View style={{ flexDirection: "row", gap: 10, marginBottom: 10 }}>
+            <StatTile label={t("dashboard.ceilingTitle")} value={`${money(data.ceilingAllowed)} FCFA`} />
+            <StatTile label={t("dashboard.availableSum")} value={`${money(data.ceilingAvailable)} FCFA`} accent />
+          </View>
           <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" }}>
-            <StatTile label={t("dashboard.totalDebt")} value={`${money(data.totalDebt)} FCFA`} accent />
             <StatTile label={t("dashboard.referrals")} value={data.referralsCount} />
             <StatTile label={t("dashboard.wallet")} value={`${money(data.walletBalance)} FCFA`} accent />
           </View>
@@ -298,7 +293,7 @@ const styles = StyleSheet.create({
     position: "absolute", top: -3, right: -3, backgroundColor: colors.danger,
     borderRadius: 9, minWidth: 18, height: 18, alignItems: "center", justifyContent: "center", paddingHorizontal: 3,
   },
-  msgDot: { position: "absolute", top: 4, right: 4, width: 9, height: 9, borderRadius: 5, backgroundColor: colors.danger, borderWidth: 1.5, borderColor: colors.white },
+  msgDot: { position: "absolute", top: 4, left: 4, width: 9, height: 9, borderRadius: 5, backgroundColor: colors.danger, borderWidth: 1.5, borderColor: colors.white },
   badgeText: { color: "#fff", fontSize: 10, fontWeight: "800" },
   trustRow: { flexDirection: "row", alignItems: "center", marginTop: 24, marginBottom: 20 },
   trustLabel: { fontSize: 12, color: colors.inkSoft, fontWeight: "600", textTransform: "uppercase" },

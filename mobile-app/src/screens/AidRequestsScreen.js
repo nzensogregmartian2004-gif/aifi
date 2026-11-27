@@ -88,12 +88,12 @@ export default function AidRequestsScreen({ navigation }) {
                   </Text>
                 );
               })()}
-              {repaid > 0 && (
-                <Text style={styles.meta}>Remboursé : {money(repaid)} / {money(item.amountDue)} FCFA</Text>
+              {item.lateSurchargeAmount > 0 && (
+                <Text style={[styles.meta, { color: colors.danger }]}>{t("aids.surchargeAdded", { amount: money(item.lateSurchargeAmount) })}</Text>
               )}
               {canPay && (
                 <View style={styles.remainingBadge}>
-                  <Text style={styles.remainingBadgeText}>Reste dû : {money(remaining)} FCFA</Text>
+                  <Text style={styles.remainingBadgeText}>{t("aids.remainingDue", { amount: money(remaining) })}</Text>
                 </View>
               )}
               <Text style={styles.metaFaint}>{t("aids.requestedOn", { date: new Date(item.createdAt).toLocaleDateString(i18n.language) })}</Text>

@@ -34,7 +34,7 @@ async function sendExpoPush(
         title,
         body,
         sound: "default",
-        channelId: "default", // canal Android créé côté app (push.js)
+        channelId: "aifi-alerts", // canal Android créé côté app (push.js)
         priority: "high",     // livraison prioritaire, même app fermée
         data,                  // type + demande : permet d'ouvrir le bon écran au tap
       }),

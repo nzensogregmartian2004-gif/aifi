@@ -100,7 +100,9 @@
     "accountPending": "Cuenta no validada",
     "askAid": "Solicitar una ayuda",
     "repay": "Devolver",
-    "pendingNotice": "Tu cuenta está pendiente de validación por un administrador. Puedes consultar tu panel, pero solo podrás solicitar una ayuda cuando tu cuenta esté validada."
+    "pendingNotice": "Tu cuenta está pendiente de validación por un administrador. Puedes consultar tu panel, pero solo podrás solicitar una ayuda cuando tu cuenta esté validada.",
+    "ceilingTitle": "Límite",
+    "availableSum": "Importe disponible"
   },
   "aids": {
     "subtitle": "Sigue el estado de tus solicitudes y devoluciones",
@@ -110,7 +112,9 @@
     "dueDate": "Vencimiento: {{date}}",
     "requestedOn": "Solicitado el {{date}}",
     "repay": "Devolver",
-    "partial": "Hacer un adelanto"
+    "partial": "Hacer un adelanto",
+    "remainingDue": "Restante por pagar: {{amount}} FCFA",
+    "surchargeAdded": "Recargos por retraso: +{{amount}} FCFA"
   },
   "grid": {
     "title": "Cómo funciona la tabla",

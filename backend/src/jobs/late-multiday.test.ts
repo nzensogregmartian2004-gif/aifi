@@ -33,6 +33,7 @@ const fake: any = {
       return { points: state.user.points, isPremium: false, ceiling: 0 };
     },
   },
+  repayment: { aggregate: async () => ({ _sum: { amount: 0 } }) },
   ceilingTier: { findMany: async () => [] },
   notification: { create: async ({ data }: any) => { state.notifs.push(data); return data; } },
 };

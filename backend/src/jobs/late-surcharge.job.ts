@@ -2,24 +2,34 @@ import { prisma } from "../db/client";
 import { notifyUser } from "../modules/notifications/notification.service";
 import { addPoints } from "../modules/points/points.service";
 import { pointsToRemove } from "../modules/finance/trust";
-import { lateState, surchargeFor, dailyInterest, sameLocalDay, formatAmount, roundToFranc } from "../modules/finance/rules";
-// Textes des deux nouveaux types de notification (début de retard / rappel quotidien).
+import { lateState, dailyInterest, sameLocalDay, formatAmount, roundToFranc } from "../modules/finance/rules";
+// Textes des deux types de notification de retard (début de retard / rappel quotidien).
 import "../notifications/extra-templates";
 
 /**
  * Gestion automatique des retards, exécutée chaque jour à 6h (heure de Libreville) :
- *  - le jour de l'échéance : aucune action (le rappel existe déjà) ;
- *  - pendant le jour de grâce (1 jour clients simples, 3 jours AIFI+) : un message par jour,
- *    sans aucune pénalité ;
+ *  - le jour de l'échéance : aucune action ;
+ *  - pendant le jour de grâce : un message par jour, sans aucune pénalité ;
  *  - après le sursis, pour chaque jour de retard :
- *      · le montant dû augmente de l'intérêt journalier de la grille (calcul exact, total arrondi
- *        au franc le plus proche, recalculé à partir du montant de base : jamais cumulé) ;
- *      · une pénalité de confiance UNIQUE est retirée au premier jour de retard, sans jamais
- *        faire descendre le client sous 10 points (15 -> 10, 20 -> 10, 10 -> 10 sans perte) ;
- *      · une notification par jour de retard, avec le montant exact enregistré ;
- *  - un jour de retard n'est jamais facturé deux fois (lateDaysCharged, verrou en base).
- * Il n'y a aucun blocage de compte.
+ *      · la majoration est PROPORTIONNELLE à ce qui reste à payer :
+ *        intérêt journalier de la grille x (reste à payer / montant de base), arrondi au franc ;
+ *      · elle s'ajoute au montant dû courant : les remboursements déjà faits ne sont jamais annulés ;
+ *      · une pénalité de confiance UNIQUE au premier jour de retard, sans descendre sous 10 points ;
+ *      · une notification par jour, qui annonce le reste à payer réel ;
+ *  - un jour de retard n'est jamais facturé deux fois (lateDaysCharged, verrou en base) ;
+ *  - un prêt entièrement remboursé n'est plus traité.
  */
+
+/** Total déjà remboursé, reste à payer, et part restante du prêt (entre 0 et 1). */
+async function remainingShare(request: { id: string; amountDue: number; baseAmountDue: number | null }) {
+  const agg = await prisma.repayment.aggregate({ where: { aidRequestId: request.id }, _sum: { amount: true } });
+  const repaid = agg._sum.amount ?? 0;
+  const remaining = Math.max(0, request.amountDue - repaid);
+  const base = Math.max(1, request.baseAmountDue ?? request.amountDue);
+  const share = Math.min(1, remaining / base);
+  return { repaid, remaining, share };
+}
+
 export async function applyLateSurcharges(now: Date = new Date()) {
   const settings = await prisma.appSettings.findUniqueOrThrow({ where: { id: "singleton" } });
   const open = await prisma.aidRequest.findMany({
@@ -42,7 +52,8 @@ export async function applyLateSurcharges(now: Date = new Date()) {
 
     if (state.phase === "GRACE") {
       if (sameLocalDay(request.lateNotifiedAt, now)) continue;
-      const daily = dailyInterest(request.interestAmount, request.gridDurationDays);
+      const { share } = await remainingShare(request);
+      const daily = roundToFranc(dailyInterest(request.interestAmount, request.gridDurationDays) * share);
       await notifyUser(
         request.userId,
         state.daysAfterDue === 1 ? "late_grace_start" : "late_grace_reminder",
@@ -57,20 +68,17 @@ export async function applyLateSurcharges(now: Date = new Date()) {
     // Phase LATE : seulement pour les jours de retard pas encore facturés.
     if (state.lateDays <= request.lateDaysCharged) continue;
 
-    const base = request.baseAmountDue ?? request.amountDue;
-    const newAmountDue = Math.max(
-      request.amountDue,
-      roundToFranc(base + surchargeFor(request.interestAmount, request.gridDurationDays, state.lateDays))
-    );
-    const surcharge = newAmountDue - base;
-    const added = Math.max(0, newAmountDue - request.amountDue);
+    const { repaid, remaining, share } = await remainingShare(request);
+    if (remaining <= 0) continue; // entièrement remboursé : rien à majorer
+
+    const newDays = state.lateDays - request.lateDaysCharged;
+    const dailyFull = dailyInterest(request.interestAmount, request.gridDurationDays);
+    const added = roundToFranc(dailyFull * share * newDays);
+    const newAmountDue = request.amountDue + added;
+    const remainingAfter = newAmountDue - repaid;
     const firstLateDay = request.lateDaysCharged === 0;
 
-    // Verrou anti double facturation : un seul traitement peut réclamer ce jour de retard,
-    // même si deux exécutions du job se chevauchent.
-    // Réclamer le jour facturé et appliquer la pénalité de confiance dans
-    // une même transaction : un crash ne peut pas marquer le jour comme traité
-    // tout en laissant la pénalité de points non appliquée.
+    // Verrou anti double facturation + pénalité de confiance dans une même transaction.
     const applied = await prisma.$transaction(async (tx: any) => {
       const claimed = await tx.aidRequest.updateMany({
         where: { id: request.id, lateDaysCharged: { lt: state.lateDays } },
@@ -78,7 +86,7 @@ export async function applyLateSurcharges(now: Date = new Date()) {
           status: "LATE",
           amountDue: newAmountDue,
           lateDaysCharged: state.lateDays,
-          lateSurchargeAmount: surcharge,
+          lateSurchargeAmount: (request.lateSurchargeAmount ?? 0) + added,
           lateNotifiedAt: now,
         },
       });
@@ -99,25 +107,23 @@ export async function applyLateSurcharges(now: Date = new Date()) {
           const after = await addPoints(request.userId, -toRemove, "penalite_retard_unique", tx);
           pointsLost = Math.max(0, before.points - after.points);
         } else if (before.points < 10) {
-          // Répare un ancien compte sous le plancher dès son prochain retard,
-          // sans présenter cette normalisation comme une perte de points.
+          // Répare un ancien compte sous le plancher dès son prochain retard.
           await addPoints(request.userId, 10 - before.points, "normalisation_plancher_confiance", tx);
         }
       }
       return { claimed: true, pointsLost };
     }, { isolationLevel: "Serializable" });
     if (!applied.claimed) continue;
-    const pointsLost = applied.pointsLost;
 
     await notifyUser(
       request.userId,
       firstLateDay ? "late_start" : "late_reminder",
       {
-        total: formatAmount(newAmountDue),
+        total: formatAmount(remainingAfter), // reste à payer réel, remboursements déduits
         added: formatAmount(added),
-        daily: formatAmount(dailyInterest(request.interestAmount, request.gridDurationDays)),
+        daily: formatAmount(roundToFranc(dailyFull * share)),
         days: state.lateDays,
-        points: pointsLost,
+        points: applied.pointsLost,
       },
       request.id
     );

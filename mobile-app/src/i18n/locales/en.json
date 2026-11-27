@@ -100,7 +100,9 @@
     "accountPending": "Account not validated",
     "askAid": "Request an aid",
     "repay": "Repay",
-    "pendingNotice": "Your account is awaiting validation by an administrator. You can view your dashboard, but you can only request an aid once your account is validated."
+    "pendingNotice": "Your account is awaiting validation by an administrator. You can view your dashboard, but you can only request an aid once your account is validated.",
+    "ceilingTitle": "Credit limit",
+    "availableSum": "Available amount"
   },
   "aids": {
     "subtitle": "Track the status of your requests and repayments",
@@ -110,7 +112,9 @@
     "dueDate": "Due: {{date}}",
     "requestedOn": "Requested on {{date}}",
     "repay": "Repay",
-    "partial": "Make an advance"
+    "partial": "Make an advance",
+    "remainingDue": "Remaining due: {{amount}} FCFA",
+    "surchargeAdded": "Late charges: +{{amount}} FCFA"
   },
   "grid": {
     "title": "How the grid works",

@@ -100,7 +100,9 @@
     "accountPending": "Conta não validada",
     "askAid": "Pedir uma ajuda",
     "repay": "Reembolsar",
-    "pendingNotice": "A tua conta aguarda validação por um administrador. Podes consultar o painel, mas só poderás pedir uma ajuda depois de a conta ser validada."
+    "pendingNotice": "A tua conta aguarda validação por um administrador. Podes consultar o painel, mas só poderás pedir uma ajuda depois de a conta ser validada.",
+    "ceilingTitle": "Limite",
+    "availableSum": "Valor disponível"
   },
   "aids": {
     "subtitle": "Acompanha o estado dos teus pedidos e reembolsos",
@@ -110,7 +112,9 @@
     "dueDate": "Vencimento: {{date}}",
     "requestedOn": "Pedido em {{date}}",
     "repay": "Reembolsar",
-    "partial": "Fazer um adiantamento"
+    "partial": "Fazer um adiantamento",
+    "remainingDue": "Restante a pagar: {{amount}} FCFA",
+    "surchargeAdded": "Encargos de atraso: +{{amount}} FCFA"
   },
   "grid": {
     "title": "Como funciona a grelha",
@@ -236,7 +240,7 @@
     "renew": "Renovar agora",
     "quarterly": "Subscrição mensal",
     "periodHint": "Válida 1 mês, renovável todos os meses.",
-    "monthly": "Subscrição mensal",
+    "monthly": "Assinatura mensal",
     "periodHintMonthly": "Válida 1 mês, renovável todos os meses."
   },
   "messages": {

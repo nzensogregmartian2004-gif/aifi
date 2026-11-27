@@ -1,5 +1,6 @@
 import { prisma } from "../../db/client";
 import { effectivePoints } from "../ceilings/ceiling.service";
+import { displayedTrust } from "../finance/rules";
 import { getAvailableCeiling } from "../aid-requests/aid-request.service";
 import { getWalletBalance } from "../wallet/wallet.service";
 import { isPremiumActive, remainingDue } from "../finance/trust";
@@ -64,9 +65,9 @@ export async function getClientDashboard(userId: string) {
   return {
     name: user.name,
     referralCode: user.referralCode,
-    trustLevel: getTrustLevel(user.points),
-    // Points réels partout : plus de bonus d'affichage AIFI+.
-    points: user.points,
+    trustLevel: getTrustLevel(displayedTrust(user.points, user.isPremium)),
+    // Niveau affiché = points réels + bonus AIFI+ : même valeur que le plafond.
+    points: displayedTrust(user.points, user.isPremium),
     realPoints: user.points,
     isPremium: isPremiumActive(user),
     premiumExpiresAt: user.premiumExpiresAt,

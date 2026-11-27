@@ -41,7 +41,7 @@ export async function registerForPushNotificationsAsync() {
       // Importance MAX : la notification s'affiche en bandeau par-dessus les autres
       // applications (comme WhatsApp), et sur l'écran verrouillé si le téléphone
       // l'autorise. Le nom « default » est celui utilisé par le serveur (channelId).
-      await Notifications.setNotificationChannelAsync("default", {
+      await Notifications.setNotificationChannelAsync("aifi-alerts", {
         name: "AIFI",
         importance: Notifications.AndroidImportance.MAX,
         lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
@@ -76,7 +76,7 @@ export async function getNotificationDisplayStatus() {
     const { status } = await Notifications.getPermissionsAsync();
     if (status !== "granted") return { supported: true, ok: false, reason: "permission" };
     if (Platform.OS === "android") {
-      const channel = await Notifications.getNotificationChannelAsync("default");
+      const channel = await Notifications.getNotificationChannelAsync("aifi-alerts");
       const importance = channel?.importance ?? 0;
       if (!channel || importance < Notifications.AndroidImportance.HIGH) {
         return { supported: true, ok: false, reason: "channel" };

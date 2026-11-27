@@ -26,9 +26,6 @@ export default function PointsGridCard({ points, ceilingPoints, freePointsCap, i
     <Card style={styles.card}>
       <Text style={styles.title}>{t("grid.title")}</Text>
       <Text style={styles.intro}>{t("grid.intro")}</Text>
-      {typeof points === "number" && (
-        <Text style={styles.note}>{t("grid.trustLevelNote", { points })}</Text>
-      )}
 
       {ceilingTiers.length > 0 && (
         <>

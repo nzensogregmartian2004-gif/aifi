@@ -100,7 +100,9 @@
     "accountPending": "Compte non validé",
     "askAid": "Demander une aide",
     "repay": "Rembourser",
-    "pendingNotice": "Ton compte est en attente de validation par un administrateur. Tu peux consulter ton tableau de bord, mais tu ne pourras demander une aide qu'une fois ton compte validé."
+    "pendingNotice": "Ton compte est en attente de validation par un administrateur. Tu peux consulter ton tableau de bord, mais tu ne pourras demander une aide qu'une fois ton compte validé.",
+    "ceilingTitle": "Plafond",
+    "availableSum": "Somme disponible"
   },
   "aids": {
     "subtitle": "Suis l'état de tes demandes et remboursements",
@@ -110,7 +112,9 @@
     "dueDate": "Échéance : {{date}}",
     "requestedOn": "Demandé le {{date}}",
     "repay": "Rembourser",
-    "partial": "Faire une avance"
+    "partial": "Faire une avance",
+    "remainingDue": "Reste dû : {{amount}} FCFA",
+    "surchargeAdded": "Majorations de retard : +{{amount}} FCFA"
   },
   "grid": {
     "title": "Comment fonctionne la grille",

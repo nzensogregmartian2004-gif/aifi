@@ -162,7 +162,7 @@ export default function MobileMoneyPayModal({
 
               {isPremium ? (
                 <View style={[styles.fixedAmountBox, { backgroundColor: colors.premium }]}>
-                  <Text style={styles.fixedAmountText}>{t("premium.quarterly")} : {money(fixedAmount)} FCFA</Text>
+                  <Text style={styles.fixedAmountText}>{t("premium.monthly")} : {money(fixedAmount)} FCFA</Text>
                 </View>
               ) : isPartial ? (
                 <>

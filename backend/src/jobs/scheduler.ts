@@ -6,6 +6,7 @@ import { sendRepaymentReminders } from "./repayment-reminder.job";
 import { flagStalePayments } from "./stale-payment.job";
 import { expirePremiumSubscriptions } from "./expire-premium.job";
 import { normalizeTrustPointsFloor } from "../modules/points/points.service";
+import { recomputeAllCeilings } from "../modules/ceilings/ceiling.service";
 import { getSecret } from "../modules/payments/mypvit.client";
 import { isMypvitConfigured, configuredOperators } from "../config/env";
 
@@ -23,6 +24,8 @@ async function runSafely<T>(label: string, job: () => Promise<T>): Promise<T | n
 }
 
 export function startScheduler() {
+  // Recalcul des plafonds au démarrage : le +20 AIFI+ et la nouvelle règle s'appliquent aux comptes existants.
+  recomputeAllCeilings().catch((err) => console.error("[plafonds] recalcul au démarrage :", err));
   // Plancher de points : tout client sous 10 points est remonté à 10 (une seule
   // fois au démarrage, opération idempotente), puis son plafond est recalculé.
   void runSafely("plancher de points de confiance", () => normalizeTrustPointsFloor());
