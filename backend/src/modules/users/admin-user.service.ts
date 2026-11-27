@@ -1,3 +1,5 @@
+import { TRUST_POINTS_FLOOR } from "../finance/trust";
+import { recomputeCeilingForUser } from "../points/points.service";
 import { AppError } from "../../errors";
 import { prisma } from "../../db/client";
 import { notifyUser } from "../notifications/notification.service";
@@ -30,12 +32,24 @@ export async function reactivateUser(id: string, adminId: string) {
 export async function updateUserInfo(id: string, data: UserUpdate, adminId: string) {
   const before = await prisma.user.findUniqueOrThrow({
     where: { id },
-    select: { name: true, phone: true, points: true, ceiling: true },
+    select: { name: true, phone: true, points: true, ceiling: true, status: true },
   });
+  // Plancher de confiance : un compte actif ne peut jamais être ramené sous 10 points.
+  // Un compte en attente reste à 0 jusqu'à sa validation (il ne peut pas emprunter).
+  if (data.points !== undefined && before.status === "ACTIVE" && data.points < TRUST_POINTS_FLOOR) {
+    throw new AppError(
+      "POINTS_BELOW_FLOOR",
+      `Les points de confiance d'un compte actif ne peuvent pas descendre sous ${TRUST_POINTS_FLOOR}.`
+    );
+  }
   if (data.phone !== undefined) {
     await assertPhoneAvailable(prisma, data.phone, { exceptUserId: id, revealOwner: true });
   }
   const user = await prisma.user.update({ where: { id }, data });
+  // Points modifiés sans plafond explicite : le plafond suit les nouveaux points.
+  if (data.points !== undefined && data.ceiling === undefined) {
+    await recomputeCeilingForUser(id);
+  }
   await logAction({
     adminId,
     action: "user_update_info",

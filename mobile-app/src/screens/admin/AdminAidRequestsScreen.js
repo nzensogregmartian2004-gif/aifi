@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useCallback, useState } from "react";
 import { View, Text, FlatList, StyleSheet, RefreshControl, Modal, TextInput, TouchableOpacity } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
@@ -8,16 +9,18 @@ import ImageAttach from "../../components/ImageAttach";
 import { colors, money } from "../../theme";
 
 const FILTERS = [
-  { key: "PENDING", label: "En attente" },
-  { key: "ACCEPTED", label: "Acceptées" },
-  { key: "DISBURSED", label: "En cours" },
-  { key: "LATE", label: "En retard" },
-  { key: "", label: "Toutes" },
+  { key: "PENDING", label: "admin.aids.filterPending" },
+  { key: "ACCEPTED", label: "admin.aids.filterAccepted" },
+  { key: "DISBURSING", label: "Envoi incertain" },
+  { key: "DISBURSED", label: "admin.aids.filterDisbursed" },
+  { key: "LATE", label: "admin.aids.filterLate" },
+  { key: "", label: "admin.aids.filterAll" },
 ];
 
 const OPERATOR_LABELS = { AIRTEL_MONEY: "Airtel Money", MOOV_MONEY: "Moov Money" };
 
 export default function AdminAidRequestsScreen({ navigation }) {
+  const { t } = useTranslation();
   const [filter, setFilter] = useState("PENDING");
   const [requests, setRequests] = useState([]);
   const [error, setError] = useState("");
@@ -30,6 +33,9 @@ export default function AdminAidRequestsScreen({ navigation }) {
   const [disburseNote, setDisburseNote] = useState("");
   const [mypvitAvailable, setMypvitAvailable] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [resolveTarget, setResolveTarget] = useState(null);
+  const [resolveNote, setResolveNote] = useState("");
+  const [resolveError, setResolveError] = useState("");
   const [formError, setFormError] = useState("");
 
   const load = useCallback(async () => {
@@ -83,6 +89,31 @@ export default function AdminAidRequestsScreen({ navigation }) {
     setFormError("");
   }
 
+  function openResolve(item, outcome) {
+    setResolveTarget({ item, outcome });
+    setResolveNote("");
+    setResolveError("");
+  }
+
+  async function confirmResolve() {
+    if (resolveNote.trim().length < 3) return setResolveError("Écris une justification (au moins 3 caractères).");
+    setBusy(true);
+    setResolveError("");
+    try {
+      await api.post(`/admin/aid-requests/${resolveTarget.item.id}/resolve`, {
+        outcome: resolveTarget.outcome,
+        note: resolveNote.trim(),
+      });
+      setResolveTarget(null);
+      setResolveNote("");
+      load();
+    } catch (err) {
+      setResolveError(apiErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function disburseAuto() {
     setBusy(true);
     setFormError("");
@@ -120,8 +151,8 @@ export default function AdminAidRequestsScreen({ navigation }) {
 
   async function submitDeposit() {
     const value = parseInt(depositAmount, 10);
-    if (!value || value <= 0) return setFormError("Montant invalide.");
-    if (!depositProof?.url) return setFormError("Le justificatif (photo) est obligatoire.");
+    if (!value || value <= 0) return setFormError(t("admin.aids.invalidAmount"));
+    if (!depositProof?.url) return setFormError(t("admin.aids.proofRequired"));
     setBusy(true);
     setFormError("");
     try {
@@ -141,7 +172,7 @@ export default function AdminAidRequestsScreen({ navigation }) {
   return (
     <View style={{ flex: 1, backgroundColor: colors.paper, paddingTop: 60 }}>
       <View style={{ paddingHorizontal: 20 }}>
-        <ScreenTitle subtitle="Demandes d'aide">Aides</ScreenTitle>
+        <ScreenTitle subtitle={t("admin.aids.subtitle")}>{t("admin.aids.title")}</ScreenTitle>
       </View>
 
       <FlatList
@@ -155,7 +186,7 @@ export default function AdminAidRequestsScreen({ navigation }) {
             onPress={() => setFilter(f.key)}
             style={[styles.chip, filter === f.key && styles.chipActive]}
           >
-            <Text style={[styles.chipText, filter === f.key && styles.chipTextActive]}>{f.label}</Text>
+            <Text style={[styles.chipText, filter === f.key && styles.chipTextActive]}>{t(f.label)}</Text>
           </TouchableOpacity>
         )}
       />
@@ -165,7 +196,7 @@ export default function AdminAidRequestsScreen({ navigation }) {
         keyExtractor={(item) => item.id}
         contentContainerStyle={{ padding: 20, paddingTop: 4 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.gold} />}
-        ListEmptyComponent={<EmptyState text="Aucune demande dans ce filtre." />}
+        ListEmptyComponent={<EmptyState text={t("admin.aids.empty")} />}
         renderItem={({ item }) => {
           const repaid = item.repayments.reduce((s, r) => s + r.amount, 0);
           const remaining = item.amountDue - repaid;
@@ -178,7 +209,7 @@ export default function AdminAidRequestsScreen({ navigation }) {
                     {item.user.isPremium && (
                       <View style={styles.vipBadge}>
                         <Ionicons name="sparkles" size={9} color="#fff" />
-                        <Text style={styles.vipBadgeText}>VIP</Text>
+                        <Text style={styles.vipBadgeText}>{t("admin.aids.vip")}</Text>
                       </View>
                     )}
                   </View>
@@ -211,7 +242,7 @@ export default function AdminAidRequestsScreen({ navigation }) {
 
               {item.receivingOperator && (
                 <View style={styles.receivingBox}>
-                  <Text style={styles.receivingTitle}>Réception choisie par le client</Text>
+                  <Text style={styles.receivingTitle}>{t("admin.aids.receivingChosen")}</Text>
                   <Text style={styles.receivingLine}>
                     {OPERATOR_LABELS[item.receivingOperator] || item.receivingOperator} · {item.receivingPhone}
                   </Text>
@@ -225,25 +256,39 @@ export default function AdminAidRequestsScreen({ navigation }) {
                 </Text>
               )}
 
+              {item.status === "DISBURSING" && (
+                <View style={styles.uncertainBox}>
+                  <Text style={styles.uncertainTitle}>Envoi incertain : à vérifier</Text>
+                  <Text style={styles.uncertainLine}>
+                    Vérifie la référence {item.payoutReference} dans MyPVit. Ne relance pas l'envoi depuis l'app.
+                  </Text>
+                </View>
+              )}
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
+                {item.status === "DISBURSING" && (
+                  <>
+                    <PrimaryButton title="Il est bien parti" variant="success" onPress={() => openResolve(item, "PAID")} style={styles.smallBtn} />
+                    <PrimaryButton title="Rien n'est parti" variant="outline" onPress={() => openResolve(item, "NOT_PAID")} style={styles.smallBtn} />
+                  </>
+                )}
                 {item.status === "PENDING" && (
                   <>
                     <PrimaryButton
-                      title="Accepter"
+                      title={t("admin.aids.accept")}
                       onPress={() => { setAcceptTarget(item); setFormError(""); }}
                       style={styles.smallBtn}
                     />
-                    <PrimaryButton title="Refuser" variant="outline" onPress={() => reject(item)} style={styles.smallBtn} />
+                    <PrimaryButton title={t("admin.aids.reject")} variant="outline" onPress={() => reject(item)} style={styles.smallBtn} />
                   </>
                 )}
                 {item.status === "ACCEPTED" && (
-                  <PrimaryButton title="Envoyer les fonds" onPress={() => openDisburse(item)} style={styles.smallBtn} />
+                  <PrimaryButton title={t("admin.aids.sendFunds")} onPress={() => openDisburse(item)} style={styles.smallBtn} />
                 )}
                 {["DISBURSED", "LATE"].includes(item.status) && (
-                  <PrimaryButton title="Enregistrer un dépôt" onPress={() => openDeposit(item)} style={styles.smallBtn} />
+                  <PrimaryButton title={t("admin.aids.deposit")} onPress={() => openDeposit(item)} style={styles.smallBtn} />
                 )}
                 <PrimaryButton
-                  title="Voir les informations du client"
+                  title={t("admin.aids.clientInfo")}
                   variant="outline"
                   onPress={() => navigation.navigate("AdminUtilisateurs", { screen: "AdminUserDetail", params: { userId: item.user.id } })}
                   style={styles.smallBtn}
@@ -258,7 +303,7 @@ export default function AdminAidRequestsScreen({ navigation }) {
       <Modal visible={!!acceptTarget} transparent animationType="fade" onRequestClose={() => setAcceptTarget(null)}>
         <View style={styles.modalBg}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Accepter la demande</Text>
+            <Text style={styles.modalTitle}>{t("admin.aids.acceptTitle")}</Text>
             <Text style={{ color: colors.inkSoft, marginTop: 6, marginBottom: 4 }}>
               {acceptTarget?.user?.name} — {money(acceptTarget?.amount)} FCFA
             </Text>
@@ -268,8 +313,8 @@ export default function AdminAidRequestsScreen({ navigation }) {
             </Text>
             {!!formError && <Text style={{ color: colors.danger, marginBottom: 10 }}>{formError}</Text>}
             <View style={{ flexDirection: "row", gap: 10 }}>
-              <PrimaryButton title="Annuler" variant="outline" onPress={() => setAcceptTarget(null)} style={{ flex: 1 }} />
-              <PrimaryButton title="Confirmer" onPress={accept} loading={busy} style={{ flex: 1 }} />
+              <PrimaryButton title={t("admin.aids.cancel")} variant="outline" onPress={() => setAcceptTarget(null)} style={{ flex: 1 }} />
+              <PrimaryButton title={t("admin.aids.confirm")} onPress={accept} loading={busy} style={{ flex: 1 }} />
             </View>
           </View>
         </View>
@@ -279,7 +324,7 @@ export default function AdminAidRequestsScreen({ navigation }) {
       <Modal visible={!!depositTarget} transparent animationType="fade" onRequestClose={() => setDepositTarget(null)}>
         <View style={styles.modalBg}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Enregistrer un dépôt</Text>
+            <Text style={styles.modalTitle}>{t("admin.aids.deposit")}</Text>
             <Text style={{ color: colors.inkSoft, marginBottom: 10 }}>
               Pour {depositTarget?.user?.name} — {depositTarget?.user?.phone}
             </Text>
@@ -287,34 +332,72 @@ export default function AdminAidRequestsScreen({ navigation }) {
               style={styles.input}
               value={depositAmount}
               onChangeText={setDepositAmount}
-              placeholder="Montant reçu (FCFA)"
+              placeholder={t("admin.aids.amountReceived")}
               keyboardType="numeric"
             />
             <ImageAttach
               value={depositProof}
               onChange={(url, previewUri) => setDepositProof({ url, previewUri })}
-              label="Photo du justificatif (obligatoire)"
+              label={t("admin.aids.proofLabel")}
             />
             {!!formError && <Text style={{ color: colors.danger, marginTop: 10 }}>{formError}</Text>}
             <View style={{ flexDirection: "row", gap: 10, marginTop: 16 }}>
-              <PrimaryButton title="Annuler" variant="outline" onPress={() => setDepositTarget(null)} style={{ flex: 1 }} />
-              <PrimaryButton title="Enregistrer" onPress={submitDeposit} loading={busy} style={{ flex: 1 }} />
+              <PrimaryButton title={t("admin.aids.cancel")} variant="outline" onPress={() => setDepositTarget(null)} style={{ flex: 1 }} />
+              <PrimaryButton title={t("admin.aids.save")} onPress={submitDeposit} loading={busy} style={{ flex: 1 }} />
             </View>
           </View>
         </View>
       </Modal>
 
       {/* Modal envoi des fonds : vers le compte choisi PAR LE CLIENT — l'admin ne choisit jamais l'opérateur */}
+      <Modal visible={!!resolveTarget} transparent animationType="fade" onRequestClose={() => setResolveTarget(null)}>
+        <View style={styles.modalBg}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>
+              {resolveTarget?.outcome === "PAID" ? "Confirmer : l'argent est bien parti" : "Confirmer : rien n'est parti"}
+            </Text>
+            <Text style={{ color: colors.inkSoft, marginBottom: 6 }}>
+              {resolveTarget?.item?.user?.name} — {money(resolveTarget?.item?.amount)} FCFA
+            </Text>
+            <Text style={{ color: colors.inkSoft, marginBottom: 14, fontSize: 12.5 }}>
+              Référence MyPVit : {resolveTarget?.item?.payoutReference}
+            </Text>
+            {resolveTarget?.outcome === "NOT_PAID" && (
+              <Text style={{ color: colors.inkSoft, fontSize: 12.5, marginBottom: 12 }}>
+                La demande repassera en « Acceptée » : tu pourras l'envoyer à nouveau.
+              </Text>
+            )}
+            <Text style={styles.fieldLabel}>Justification (tracée dans le journal)</Text>
+            <TextInput
+              value={resolveNote}
+              onChangeText={setResolveNote}
+              placeholder="Ex. : vu dans le back-office MyPVit"
+              multiline
+              style={styles.noteInput}
+            />
+            {!!resolveError && <Text style={{ color: colors.danger, marginTop: 10 }}>{resolveError}</Text>}
+            <PrimaryButton
+              title="Confirmer"
+              variant={resolveTarget?.outcome === "PAID" ? "success" : "danger"}
+              onPress={confirmResolve}
+              loading={busy}
+              style={{ marginTop: 14 }}
+            />
+            <PrimaryButton title="Annuler" variant="outline" onPress={() => setResolveTarget(null)} style={{ marginTop: 10 }} />
+          </View>
+        </View>
+      </Modal>
+
       <Modal visible={!!disburseTarget} transparent animationType="fade" onRequestClose={() => setDisburseTarget(null)}>
         <View style={styles.modalBg}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Envoyer les fonds</Text>
+            <Text style={styles.modalTitle}>{t("admin.aids.sendTitle")}</Text>
             <Text style={{ color: colors.inkSoft, marginTop: 6, marginBottom: 14 }}>
               {disburseTarget?.user?.name} — {money(disburseTarget?.amount)} FCFA
             </Text>
 
             <View style={styles.receivingBox}>
-              <Text style={styles.receivingTitle}>Destination (choisie par le client)</Text>
+              <Text style={styles.receivingTitle}>{t("admin.aids.destination")}</Text>
               <Text style={styles.receivingLine}>
                 {OPERATOR_LABELS[disburseTarget?.receivingOperator] || "—"} · {disburseTarget?.receivingPhone || "—"}
               </Text>
@@ -324,24 +407,24 @@ export default function AdminAidRequestsScreen({ navigation }) {
             {mypvitAvailable && disburseTarget?.receivingOperator && (
               <>
                 {!!formError && <Text style={{ color: colors.danger, marginTop: 10 }}>{formError}</Text>}
-                <PrimaryButton title="Envoyer automatiquement" onPress={disburseAuto} loading={busy} style={{ marginTop: 14 }} />
-                <Text style={styles.orDivider}>— ou —</Text>
+                <PrimaryButton title={t("admin.aids.autoSend")} onPress={disburseAuto} loading={busy} style={{ marginTop: 14 }} />
+                <Text style={styles.orDivider}>{t("admin.aids.or")}</Text>
               </>
             )}
 
-            <Text style={styles.fieldLabel}>Envoi manuel</Text>
+            <Text style={styles.fieldLabel}>{t("admin.aids.manualSection")}</Text>
             <TextInput
               style={styles.input}
               value={disburseNote}
               onChangeText={setDisburseNote}
-              placeholder="Note (optionnel) — ex : envoyé via agent X"
+              placeholder={t("admin.aids.notePlaceholder")}
             />
             {(!mypvitAvailable || !disburseTarget?.receivingOperator) && !!formError && (
               <Text style={{ color: colors.danger, marginTop: 4, marginBottom: 6 }}>{formError}</Text>
             )}
-            <PrimaryButton title="J'ai envoyé l'argent moi-même" variant="outline" onPress={disburseManual} loading={busy} />
+            <PrimaryButton title={t("admin.aids.manualDone")} variant="outline" onPress={disburseManual} loading={busy} />
 
-            <PrimaryButton title="Annuler" variant="outline" onPress={() => setDisburseTarget(null)} style={{ marginTop: 10 }} />
+            <PrimaryButton title={t("admin.aids.cancel")} variant="outline" onPress={() => setDisburseTarget(null)} style={{ marginTop: 10 }} />
           </View>
         </View>
       </Modal>
@@ -375,4 +458,8 @@ const styles = StyleSheet.create({
     borderRadius: 100, paddingHorizontal: 6, paddingVertical: 2, marginLeft: 6, gap: 3,
   },
   vipBadgeText: { color: "#fff", fontSize: 9, fontWeight: "800" },
+  uncertainBox: { backgroundColor: colors.dangerSoft, borderRadius: 10, padding: 10, marginTop: 12 },
+  uncertainTitle: { fontSize: 12.5, fontWeight: "800", color: colors.danger, marginBottom: 4 },
+  uncertainLine: { fontSize: 12, color: colors.ink },
+  noteInput: { backgroundColor: colors.paper, borderRadius: 10, padding: 10, minHeight: 64, textAlignVertical: "top", color: colors.ink },
 });

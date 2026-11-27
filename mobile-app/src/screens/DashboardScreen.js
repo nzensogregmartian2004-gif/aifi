@@ -1,5 +1,6 @@
+import { useTranslation } from "react-i18next";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { View, Text, ScrollView, StyleSheet, RefreshControl, Pressable } from "react-native";
+import { View, Text, ScrollView, StyleSheet, RefreshControl, Pressable, Linking } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -7,16 +8,24 @@ import { api, apiErrorMessage } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { Card, StatTile, Seal, PrimaryButton } from "../components/ui";
 import PremiumAdModal from "../components/PremiumAdModal";
+import CommunityCard from "../components/CommunityCard";
+import PointsGridCard from "../components/PointsGridCard";
 import { colors, money } from "../theme";
+import { getNotificationDisplayStatus } from "../push";
 
 const PREMIUM_AD_STATE_KEY = "aifi_premium_ad_state";
 const PREMIUM_AD_MAX_PER_DAY = 2;
 
 export default function DashboardScreen({ navigation }) {
-  const { user } = useAuth();
+  const { t, i18n } = useTranslation();
+  const { user, refreshUser } = useAuth();
   const [data, setData] = useState(null);
   const [settings, setSettings] = useState(null);
+  const [ceilingTiers, setCeilingTiers] = useState([]);
+  const [durationTiers, setDurationTiers] = useState([]);
   const [unread, setUnread] = useState(0);
+  const [pushStatus, setPushStatus] = useState(null);
+  const [messagesUnread, setMessagesUnread] = useState(0);
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
   const [adVisible, setAdVisible] = useState(false);
@@ -25,6 +34,7 @@ export default function DashboardScreen({ navigation }) {
   const isPending = user?.status === "PENDING";
 
   const load = useCallback(async () => {
+    refreshUser(); // statut du compte à jour (bouton « Demander une aide » et bannière)
     try {
       const { data } = await api.get("/client/dashboard");
       setData(data);
@@ -33,10 +43,25 @@ export default function DashboardScreen({ navigation }) {
       setError(apiErrorMessage(err));
     }
     api.get("/client/settings").then(({ data }) => setSettings(data)).catch(() => {});
+    api.get("/client/ceiling-tiers").then(({ data }) => setCeilingTiers(data)).catch(() => {});
+    api.get("/client/duration-tiers").then(({ data }) => setDurationTiers(data)).catch(() => {});
     api.get("/notifications/unread-count").then(({ data }) => setUnread(data.count)).catch(() => {});
-  }, []);
+    api.get("/client/messages/unread-count").then(({ data }) => setMessagesUnread(data.count)).catch(() => {});
+    getNotificationDisplayStatus().then(setPushStatus).catch(() => {});
+  }, [refreshUser]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  // Temps réel : notifications et messages de l'administration rafraîchis toutes
+  // les 15 secondes, pour que le point rouge apparaisse dès la réception.
+  useEffect(() => {
+    const id = setInterval(() => {
+      api.get("/notifications/unread-count").then(({ data }) => setUnread(data.count)).catch(() => {});
+      api.get("/client/messages/unread-count").then(({ data }) => setMessagesUnread(data.count)).catch(() => {});
+      api.get("/client/dashboard").then(({ data }) => setData(data)).catch(() => {});
+    }, 15000);
+    return () => clearInterval(id);
+  }, []);
 
   // Pub AIFI+ plein écran : au plus 2 fois par jour, seulement pour les
   // clients qui ne sont pas déjà membres, et une seule fois par ouverture de
@@ -67,6 +92,8 @@ export default function DashboardScreen({ navigation }) {
     setRefreshing(false);
   }
 
+  const loans = data?.loans || [];
+
   return (
     <>
     <ScrollView
@@ -80,7 +107,7 @@ export default function DashboardScreen({ navigation }) {
             <Text style={styles.avatarText}>{(data?.name || "?").slice(0, 2).toUpperCase()}</Text>
           </View>
           <View style={{ marginLeft: 10 }}>
-            <Text style={styles.greetingSmall}>Salut,</Text>
+            <Text style={styles.greetingSmall}>{t("dashboard.greeting")}</Text>
             <View style={{ flexDirection: "row", alignItems: "center" }}>
               <Text style={styles.greetingName}>{data?.name || "..."}</Text>
               {data?.isPremium && (
@@ -91,6 +118,15 @@ export default function DashboardScreen({ navigation }) {
               )}
             </View>
           </View>
+        </Pressable>
+
+        <Pressable style={styles.bellButton} onPress={() => navigation.navigate("Messages")}>
+          <Ionicons name="chatbubble-ellipses-outline" size={20} color={colors.ink} />
+          {messagesUnread > 0 && (
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>{messagesUnread > 9 ? "9+" : messagesUnread}</Text>
+            </View>
+          )}
         </Pressable>
 
         <Pressable style={styles.bellButton} onPress={() => navigation.navigate("Notifications")}>
@@ -107,8 +143,11 @@ export default function DashboardScreen({ navigation }) {
         <View style={styles.trustRow}>
           <Seal points={data.points} size={48} />
           <View style={{ marginLeft: 14, flex: 1 }}>
-            <Text style={styles.trustLabel}>Niveau de confiance</Text>
+            <Text style={styles.trustLabel}>{t("dashboard.trustLevel")}</Text>
             <Text style={styles.trustValue}>{data.trustLevel}</Text>
+          </View>
+          <View style={styles.pointsPill}>
+            <Text style={styles.pointsPillText}>{data.points} pts</Text>
           </View>
         </View>
       )}
@@ -117,10 +156,20 @@ export default function DashboardScreen({ navigation }) {
         <View style={styles.pendingBanner}>
           <Ionicons name="time-outline" size={20} color="#8a6100" style={{ marginRight: 8 }} />
           <Text style={styles.pendingText}>
-            Ton compte est en attente de validation par un administrateur. Tu peux consulter ton tableau de bord,
-            mais tu ne pourras demander une aide qu'une fois ton compte validé.
+            {t("dashboard.pendingNotice")}
           </Text>
         </View>
+      )}
+
+      {pushStatus?.supported && !pushStatus.ok && (
+        <Pressable style={styles.pendingBanner} onPress={() => Linking.openSettings()}>
+          <Ionicons name="notifications-off-outline" size={20} color="#8a6100" style={{ marginRight: 8 }} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.pendingText}>{t("push.bannerOffTitle")}</Text>
+            <Text style={[styles.pendingText, { fontWeight: "400", marginTop: 2 }]}>{t("push.bannerOffBody")}</Text>
+            <Text style={[styles.pendingText, { fontWeight: "700", marginTop: 6 }]}>{t("push.openSettings")} →</Text>
+          </View>
+        </Pressable>
       )}
 
       {!!error && (
@@ -129,33 +178,53 @@ export default function DashboardScreen({ navigation }) {
 
       {data && (
         <>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" }}>
-            <StatTile label="Plafond autorisé" value={`${money(data.ceilingAllowed)} FCFA`} />
-            <StatTile label="Plafond disponible" value={`${money(data.ceilingAvailable)} FCFA`} accent />
-            <StatTile label="Plafond utilisé" value={`${money(data.ceilingUsed)} FCFA`} />
-            <StatTile label="Aides en cours" value={data.aidRequestsCount} />
-            <StatTile label="Filleuls" value={data.referralsCount} />
-            <StatTile label="Portefeuille" value={`${money(data.walletBalance)} FCFA`} accent />
-          </View>
+          {/* Dette totale réelle : montant dû (majorations comprises) moins les
+              remboursements et avances. Jamais négative. */}
+          <Card>
+            <Text style={styles.debtLabel}>{t("dashboard.totalDebt", "Dette totale")}</Text>
+            <Text style={[styles.debtValue, data.totalDebt > 0 && { color: colors.danger }]}>
+              {money(data.totalDebt)} FCFA
+            </Text>
 
-          {data.nextDueDate && (
-            <Card>
-              <Text style={{ fontSize: 11, fontWeight: "700", color: colors.inkSoft, textTransform: "uppercase" }}>
-                Prochaine échéance
-              </Text>
-              <Text style={{ fontSize: 17, fontWeight: "700", color: colors.ink, marginTop: 4 }}>
-                {new Date(data.nextDueDate).toLocaleDateString("fr-FR", { day: "2-digit", month: "long", year: "numeric" })}
-              </Text>
-            </Card>
-          )}
+            {loans.length === 0 ? (
+              <Text style={styles.loanEmpty}>{t("dashboard.noDebt", "Aucun prêt en cours.")}</Text>
+            ) : (
+              loans.map((loan) => (
+                <Pressable
+                  key={loan.id}
+                  style={styles.loanRow}
+                  onPress={() => navigation.navigate("Aides", { screen: "AidRequestsList" })}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.loanTitle}>
+                      {money(loan.remaining)} FCFA
+                      {loan.isLate ? <Text style={styles.loanLate}>{"  · "}{t("dashboard.late", "en retard")}</Text> : null}
+                    </Text>
+                    <Text style={styles.loanMeta}>
+                      {loan.dueDate
+                        ? `${t("dashboard.dueOn", "Échéance")} ${new Date(loan.dueDate).toLocaleDateString(i18n.language, { day: "2-digit", month: "short", year: "numeric" })}`
+                        : t("dashboard.noDueDate", "Échéance non fixée")}
+                    </Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={16} color={colors.inkSoft} />
+                </Pressable>
+              ))
+            )}
+          </Card>
+
+          <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" }}>
+            <StatTile label={t("dashboard.totalDebt")} value={`${money(data.totalDebt)} FCFA`} accent />
+            <StatTile label={t("dashboard.referrals")} value={data.referralsCount} />
+            <StatTile label={t("dashboard.wallet")} value={`${money(data.walletBalance)} FCFA`} accent />
+          </View>
 
           {data.isPremium ? (
             <Pressable style={styles.premiumStatusCard} onPress={() => navigation.navigate("Premium")}>
               <Ionicons name="sparkles" size={18} color="#fff" />
               <Text style={styles.premiumStatusText}>
                 {data.premiumExpiresAt
-                  ? `AIFI+ actif jusqu'au ${new Date(data.premiumExpiresAt).toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" })}`
-                  : "AIFI+ actif — accès à vie"}
+                  ? t("dashboard.premiumUntil", { date: new Date(data.premiumExpiresAt).toLocaleDateString(i18n.language, { day: "2-digit", month: "short", year: "numeric" }) })
+                  : t("dashboard.premiumLifetime")}
               </Text>
               <Ionicons name="chevron-forward" size={16} color="#fff" />
             </Pressable>
@@ -165,8 +234,8 @@ export default function DashboardScreen({ navigation }) {
               <View style={styles.premiumCtaGlow2} />
               <Ionicons name="sparkles" size={20} color="#fff" />
               <View style={{ flex: 1, marginLeft: 12 }}>
-                <Text style={styles.premiumCtaTitle}>Passer AIFI+</Text>
-                <Text style={styles.premiumCtaSubtitle}>Frais réduits, plafond majoré, priorité VIP</Text>
+                <Text style={styles.premiumCtaTitle}>{t("dashboard.premiumCtaTitle")}</Text>
+                <Text style={styles.premiumCtaSubtitle}>{t("dashboard.premiumCtaSub")}</Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color="#fff" />
             </Pressable>
@@ -174,14 +243,14 @@ export default function DashboardScreen({ navigation }) {
 
           <View style={{ flexDirection: "row", gap: 10, marginTop: 6, marginBottom: 20 }}>
             <PrimaryButton
-              title={isPending ? "Compte non validé" : "Demander une aide"}
+              title={isPending ? t("dashboard.accountPending") : t("dashboard.askAid")}
               disabled={isPending}
               onPress={() => navigation.navigate("Aides", { screen: "NewAidRequest" })}
               style={{ flex: 1, opacity: isPending ? 0.5 : 1 }}
             />
             {data.aidRequestsCount > 0 && (
               <PrimaryButton
-                title="Rembourser"
+                title={t("dashboard.repay")}
                 variant="outline"
                 onPress={() => navigation.navigate("Aides", { screen: "AidRequestsList" })}
                 style={{ flex: 1 }}
@@ -190,6 +259,15 @@ export default function DashboardScreen({ navigation }) {
           </View>
         </>
       )}
+    <PointsGridCard
+      points={data?.points}
+      ceilingPoints={data?.ceilingPoints}
+      freePointsCap={data?.freePointsCap}
+      isPremium={data?.isPremium}
+      ceilingTiers={ceilingTiers}
+      durationTiers={durationTiers}
+    />
+      <CommunityCard settings={settings} />
     </ScrollView>
 
       <PremiumAdModal
@@ -220,15 +298,28 @@ const styles = StyleSheet.create({
     position: "absolute", top: -3, right: -3, backgroundColor: colors.danger,
     borderRadius: 9, minWidth: 18, height: 18, alignItems: "center", justifyContent: "center", paddingHorizontal: 3,
   },
+  msgDot: { position: "absolute", top: 4, right: 4, width: 9, height: 9, borderRadius: 5, backgroundColor: colors.danger, borderWidth: 1.5, borderColor: colors.white },
   badgeText: { color: "#fff", fontSize: 10, fontWeight: "800" },
   trustRow: { flexDirection: "row", alignItems: "center", marginTop: 24, marginBottom: 20 },
   trustLabel: { fontSize: 12, color: colors.inkSoft, fontWeight: "600", textTransform: "uppercase" },
   trustValue: { fontSize: 19, fontWeight: "700", color: colors.ink },
+  pointsPill: { backgroundColor: "#fff", borderRadius: 100, paddingHorizontal: 10, paddingVertical: 5, borderWidth: 1, borderColor: colors.line },
+  pointsPillText: { fontSize: 12, fontWeight: "800", color: colors.ink },
   pendingBanner: {
     flexDirection: "row", alignItems: "flex-start", backgroundColor: "#fff3d6",
     borderRadius: 10, padding: 12, marginBottom: 16, borderWidth: 1, borderColor: "#f0d99a",
   },
   pendingText: { flex: 1, fontSize: 12.5, color: "#6b4c00", lineHeight: 18 },
+  debtLabel: { fontSize: 11, fontWeight: "700", color: colors.inkSoft, textTransform: "uppercase", letterSpacing: 0.4 },
+  debtValue: { fontSize: 24, fontWeight: "800", color: colors.ink, marginTop: 4 },
+  loanRow: {
+    flexDirection: "row", alignItems: "center", paddingVertical: 11, marginTop: 8,
+    borderTopWidth: 1, borderTopColor: colors.line,
+  },
+  loanTitle: { fontSize: 14.5, fontWeight: "700", color: colors.ink },
+  loanLate: { fontSize: 12, fontWeight: "700", color: colors.danger },
+  loanMeta: { fontSize: 11.5, color: colors.inkSoft, marginTop: 2 },
+  loanEmpty: { fontSize: 12.5, color: colors.inkSoft, marginTop: 10, fontStyle: "italic" },
   premiumBadge: {
     flexDirection: "row", alignItems: "center", backgroundColor: colors.premium,
     borderRadius: 100, paddingHorizontal: 7, paddingVertical: 2, marginLeft: 6, gap: 3,

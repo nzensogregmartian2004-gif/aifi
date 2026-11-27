@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useRef, useState } from "react";
 import { View, Text, TextInput, StyleSheet, KeyboardAvoidingView, Platform, ScrollView, Pressable, Image, Animated } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -21,6 +22,7 @@ function AnimatedField({ label, children, focused }) {
 }
 
 export default function LoginScreen({ navigation }) {
+  const { t } = useTranslation();
   const { login } = useAuth();
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
@@ -50,30 +52,30 @@ export default function LoginScreen({ navigation }) {
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.paper }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <Animated.View style={{ opacity: fade, width: "100%", alignItems: "center" }}>
-          <Image source={require("../../assets/adaptive-icon.png")} style={styles.logo} resizeMode="contain" />
+          <Image source={require("../../assets/logo.png")} style={styles.logo} resizeMode="contain" />
           <Text style={styles.wordmark}>AIFI</Text>
 
           <View style={{ width: "100%", marginTop: 30 }}>
-            <Text style={styles.title}>Bonjour, content de te revoir</Text>
-            <Text style={styles.subtitle}>Connecte-toi pour continuer</Text>
+            <Text style={styles.title}>{t("auth.login.title")}</Text>
+            <Text style={styles.subtitle}>{t("auth.login.subtitle")}</Text>
 
             {!!error && <Text style={styles.error}>{error}</Text>}
 
-            <AnimatedField label="Téléphone" focused={focusedField === "phone"}>
+            <AnimatedField label={t("auth.login.phone")} focused={focusedField === "phone"}>
               <TextInput
                 style={styles.input}
                 value={phone}
                 onChangeText={setPhone}
                 keyboardType="phone-pad"
                 autoCapitalize="none"
-                placeholder="ex : 077000000"
+                placeholder={t("auth.login.phonePlaceholder")}
                 placeholderTextColor="#A3AEC2"
                 onFocus={() => setFocusedField("phone")}
                 onBlur={() => setFocusedField(null)}
               />
             </AnimatedField>
 
-            <AnimatedField label="Mot de passe" focused={focusedField === "password"}>
+            <AnimatedField label={t("auth.login.password")} focused={focusedField === "password"}>
               <TextInput
                 style={[styles.input, { flex: 1 }]}
                 value={password}
@@ -89,12 +91,12 @@ export default function LoginScreen({ navigation }) {
               </Pressable>
             </AnimatedField>
 
-            <PrimaryButton title="Se connecter" onPress={handleLogin} loading={loading} style={{ marginTop: 28 }} />
+            <PrimaryButton title={t("auth.login.submit")} onPress={handleLogin} loading={loading} style={{ marginTop: 28 }} />
 
             <View style={styles.footerRow}>
-              <Text style={styles.footerText}>Tu n'as pas de compte ? </Text>
+              <Text style={styles.footerText}>{t("auth.login.noAccount")} </Text>
               <Pressable onPress={() => navigation.navigate("Register")}>
-                <Text style={styles.footerLink}>M'inscrire</Text>
+                <Text style={styles.footerLink}>{t("auth.login.register")}</Text>
               </Pressable>
             </View>
           </View>
@@ -106,7 +108,7 @@ export default function LoginScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   container: { flexGrow: 1, alignItems: "center", padding: 28, paddingTop: 70 },
-  logo: { width: 56, height: 56 },
+  logo: { width: 96, height: 96 },
   wordmark: { fontFamily: fonts.display, fontSize: 18, fontWeight: "800", color: colors.ink, letterSpacing: 3, marginTop: 10 },
   title: { fontFamily: fonts.display, fontSize: 23, fontWeight: "800", color: colors.ink },
   subtitle: { color: colors.inkSoft, fontSize: 14, marginTop: 4 },

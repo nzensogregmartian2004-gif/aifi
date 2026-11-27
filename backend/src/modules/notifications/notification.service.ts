@@ -16,7 +16,13 @@ import { prisma } from "../../db/client";
  * Un token qui n'existe plus sur l'appareil (DeviceNotRegistered) est effacé.
  * La notification en-app reste toujours créée, quoi qu'il arrive.
  */
-async function sendExpoPush(userId: string | null, pushToken: string | null | undefined, title: string, body: string) {
+async function sendExpoPush(
+  userId: string | null,
+  pushToken: string | null | undefined,
+  title: string,
+  body: string,
+  data: Record<string, unknown> = {}
+) {
   if (!pushToken || !pushToken.startsWith("ExponentPushToken")) return;
 
   try {
@@ -30,6 +36,7 @@ async function sendExpoPush(userId: string | null, pushToken: string | null | un
         sound: "default",
         channelId: "default", // canal Android créé côté app (push.js)
         priority: "high",     // livraison prioritaire, même app fermée
+        data,                  // type + demande : permet d'ouvrir le bon écran au tap
       }),
     });
     const json: any = await res.json().catch(() => null);
@@ -66,7 +73,10 @@ export async function notifyUser(
     data: { userId, type, message, params: params as Prisma.InputJsonValue, aidRequestId },
   });
 
-  await sendExpoPush(userId, user?.pushEnabled ? user.pushToken : null, "AIFI", message);
+  await sendExpoPush(userId, user?.pushEnabled ? user.pushToken : null, "AIFI", message, {
+    type,
+    aidRequestId: aidRequestId ?? null,
+  });
 
   return notification;
 }
@@ -95,7 +105,14 @@ export async function notifyAdmins(type: string, params: NotifParams = {}, aidRe
     })),
   });
 
-  await Promise.all(admins.map((a, i) => sendExpoPush(a.id, a.pushEnabled ? a.pushToken : null, "AIFI — action requise", messages[i])));
+  await Promise.all(
+    admins.map((a, i) =>
+      sendExpoPush(a.id, a.pushEnabled ? a.pushToken : null, "AIFI — action requise", messages[i], {
+        type,
+        aidRequestId: aidRequestId ?? null,
+      })
+    )
+  );
 }
 
 export async function listNotifications(userId: string) {

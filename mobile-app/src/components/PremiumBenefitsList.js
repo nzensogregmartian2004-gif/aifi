@@ -1,55 +1,45 @@
 import React from "react";
 import { View, Text, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useTranslation } from "react-i18next";
 import { colors, money } from "../theme";
 
 /**
  * `settings` : réponse de GET /client/settings (contient serviceFeePercent,
- * premiumServiceFeePercent, premiumCeilingMultiplier, premiumMaxCeiling).
+ * premiumServiceFeePercent, freePointsCap).
  * Les libellés restent corrects même si `settings` n'est pas encore chargé
  * (affichage générique en attendant).
  */
-export function getPremiumBenefits(settings) {
+export function getPremiumBenefits(settings, t) {
   return [
     {
       icon: "pricetag",
-      title: "Frais réduits",
+      title: t("benefits.feesTitle"),
       text: settings
-        ? `${settings.premiumServiceFeePercent}% de frais au lieu de ${settings.serviceFeePercent}% sur chaque aide.`
-        : "Des frais de service réduits sur chaque aide.",
+        ? t("benefits.feesText", { premium: settings.premiumServiceFeePercent, normal: settings.serviceFeePercent })
+        : t("benefits.feesGeneric"),
     },
     {
       icon: "trending-up",
-      title: "Plafond majoré",
+      title: t("benefits.ceilingTitle"),
       text: settings
-        ? `Ton plafond est multiplié par ${settings.premiumCeilingMultiplier} (jusqu'à ${money(settings.premiumMaxCeiling)} FCFA).`
-        : "Un plafond d'aide nettement plus élevé.",
+        ? t("benefits.ceilingText", { cap: settings.freePointsCap })
+        : t("benefits.ceilingGeneric"),
     },
-    {
-      icon: "shield-checkmark",
-      title: "Niveau de confiance boosté",
-      text: "+20 sur ton niveau de confiance affiché, tout de suite.",
-    },
-    {
-      icon: "people",
-      title: "Parrainage rentable",
-      text: "Touche une commission sur chaque filleul que tu parraines — réservée aux membres AIFI+.",
-    },
-    {
-      icon: "flash",
-      title: "Priorité VIP",
-      text: "Tes demandes d'aide et tes messages sont traités en priorité par l'équipe.",
-    },
+    { icon: "shield-checkmark", title: t("benefits.trustTitle"), text: t("benefits.trustText") },
+    { icon: "people", title: t("benefits.referralTitle"), text: t("benefits.referralText") },
+    { icon: "flash", title: t("benefits.vipTitle"), text: t("benefits.vipText") },
     {
       icon: "time",
-      title: "Sursis en cas de retard",
-      text: "Quelques jours de sursis supplémentaires avant toute pénalité de retard.",
+      title: t("benefits.graceTitle"),
+      text: t("benefits.graceText", { days: settings?.premiumGraceDays ?? 3 }),
     },
   ];
 }
 
 export default function PremiumBenefitsList({ settings, compact }) {
-  const benefits = getPremiumBenefits(settings);
+  const { t } = useTranslation();
+  const benefits = getPremiumBenefits(settings, t);
   return (
     <View>
       {benefits.map((b) => (
@@ -70,7 +60,7 @@ export default function PremiumBenefitsList({ settings, compact }) {
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "flex-start", marginBottom: 18 },
   iconWrap: {
-    width: 34, height: 34, borderRadius: 17, backgroundColor: colors.premiumSoft,
+    width: 34, height: 34, borderRadius: 12, backgroundColor: colors.premiumSoft,
     alignItems: "center", justifyContent: "center", marginRight: 12, marginTop: 1,
   },
   title: { fontSize: 14.5, fontWeight: "700", color: colors.ink },

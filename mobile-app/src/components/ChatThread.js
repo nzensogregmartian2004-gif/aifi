@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   View,
@@ -57,7 +58,7 @@ function PendingImage({ uri, failed, onRetry }) {
       <Image source={{ uri }} style={styles.image} />
       <View style={[styles.pendingOverlay, failed && styles.pendingOverlayFailed]}>
         {failed ? (
-          <Text style={styles.pendingRetryText}>⟳ Réessayer</Text>
+          <Text style={styles.pendingRetryText}>⟳ {t("common.retry")}</Text>
         ) : (
           <ActivityIndicator color="#fff" size="small" />
         )}
@@ -72,6 +73,7 @@ function PendingImage({ uri, failed, onRetry }) {
  * selon qui l'utilise. `myRole` sert à aligner les bulles à droite/gauche.
  */
 export default function ChatThread({ getUrl, postUrl, myRole }) {
+  const { t } = useTranslation();
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
@@ -237,7 +239,7 @@ export default function ChatThread({ getUrl, postUrl, myRole }) {
           style={styles.input}
           value={text}
           onChangeText={setText}
-          placeholder="Écrire un message…"
+          placeholder={t("chat.placeholder")}
           multiline
         />
         <TouchableOpacity

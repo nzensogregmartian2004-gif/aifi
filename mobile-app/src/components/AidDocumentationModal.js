@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useEffect, useState } from "react";
 import { View, Text, StyleSheet, Modal, ScrollView, Pressable } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -6,37 +7,39 @@ import { colors, fonts, money } from "../theme";
 
 const FAQ = [
   {
-    q: "Comment est calculé mon délai de remboursement ?",
-    a: "Le délai dépend du palier dans lequel se trouve le montant demandé (voir le tableau ci-dessus). Il t'est confirmé, avec la date limite exacte, avant que tu ne valides ta demande.",
+    q: "faqAid.1.q",
+    a: "faqAid.1.a",
   },
   {
-    q: "Que se passe-t-il si je suis en retard ?",
-    a: "Un rappel est envoyé avant l'échéance. En cas de retard, une pénalité peut être appliquée sur ton niveau de confiance, ce qui réduit ton plafond disponible pour les prochaines demandes.",
+    q: "faqAid.2.q",
+    a: "faqAid.2.a",
   },
   {
-    q: "Puis-je rembourser en plusieurs fois ?",
-    a: "Oui. Utilise \"Faire une avance\" pour verser une partie du montant dû, puis \"Rembourser\" quand tu es prêt à solder le reste.",
+    q: "faqAid.3.q",
+    a: "faqAid.3.a",
   },
   {
-    q: "Comment mon compte est-il validé ?",
-    a: "Un administrateur vérifie ton dossier après ton inscription. Tu peux le contacter directement depuis l'onglet Messages pour toute question ou tout justificatif à envoyer.",
+    q: "faqAid.4.q",
+    a: "faqAid.4.a",
   },
 ];
 
 function FaqItem({ item }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   return (
     <Pressable style={styles.faqItem} onPress={() => setOpen((v) => !v)}>
       <View style={styles.faqHeader}>
-        <Text style={styles.faqQuestion}>{item.q}</Text>
+        <Text style={styles.faqQuestion}>{t(item.q)}</Text>
         <Ionicons name={open ? "chevron-up" : "chevron-down"} size={17} color={colors.inkSoft} />
       </View>
-      {open && <Text style={styles.faqAnswer}>{item.a}</Text>}
+      {open && <Text style={styles.faqAnswer}>{t(item.a)}</Text>}
     </Pressable>
   );
 }
 
 export default function AidDocumentationModal({ visible, onClose }) {
+  const { t } = useTranslation();
   const [tiers, setTiers] = useState([]);
   const [feePercent, setFeePercent] = useState(null);
 
@@ -54,32 +57,31 @@ export default function AidDocumentationModal({ visible, onClose }) {
         <View style={styles.sheet}>
           <View style={styles.handle} />
           <View style={styles.headerRow}>
-            <Text style={styles.title}>Comment ça marche</Text>
+            <Text style={styles.title}>{t("help.howItWorks")}</Text>
             <Pressable onPress={onClose} hitSlop={10} style={styles.closeBtn}>
               <Ionicons name="close" size={20} color={colors.ink} />
             </Pressable>
           </View>
           <Text style={styles.subtitle}>
-            Tout ce qu'il faut savoir sur tes demandes d'aide et tes remboursements.
+            {t("aidDoc.subtitle")}
           </Text>
 
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 30 }}>
             <View style={styles.introCard}>
               <Ionicons name="bulb-outline" size={20} color={colors.gold} style={{ marginBottom: 8 }} />
               <Text style={styles.introText}>
-                Chaque demande d'aide est rattachée à un palier selon son montant. Ce palier fixe le délai dont tu
-                disposes pour rembourser, avant l'échéance affichée sur ta demande.
-                {feePercent != null ? ` Des frais de service de ${feePercent}% sont inclus dans le total à rembourser.` : ""}
+                {t("aidDoc.tierIntro")}
+                {feePercent != null ? t("aidDoc.feesIncluded", { percent: feePercent }) : ""}
               </Text>
             </View>
 
             {sortedTiers.length > 0 && (
               <>
-                <Text style={styles.sectionLabel}>Tableau des délais</Text>
+                <Text style={styles.sectionLabel}>{t("aidDoc.table")}</Text>
                 <View style={styles.table}>
                   <View style={[styles.tableRow, styles.tableRowHead]}>
-                    <Text style={[styles.th, { flex: 1 }]}>À partir de</Text>
-                    <Text style={[styles.th, { flex: 1, textAlign: "right" }]}>Délai</Text>
+                    <Text style={[styles.th, { flex: 1 }]}>{t("help.from")}</Text>
+                    <Text style={[styles.th, { flex: 1, textAlign: "right" }]}>{t("help.delay")}</Text>
                   </View>
                   {sortedTiers.map((t, i) => (
                     <View
@@ -96,7 +98,7 @@ export default function AidDocumentationModal({ visible, onClose }) {
               </>
             )}
 
-            <Text style={styles.sectionLabel}>Questions fréquentes</Text>
+            <Text style={styles.sectionLabel}>{t("aide.faqTitle")}</Text>
             <View style={styles.faqCard}>
               {FAQ.map((item, i) => (
                 <View key={item.q}>

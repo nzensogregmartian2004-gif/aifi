@@ -1,12 +1,13 @@
+import { useTranslation } from "react-i18next";
 import React from "react";
 import { View, Text, Modal, Pressable, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, money, fonts } from "../theme";
 
 const HIGHLIGHTS = [
-  { icon: "pricetag", text: "Frais réduits sur chaque aide" },
-  { icon: "trending-up", text: "Plafond d'aide majoré" },
-  { icon: "flash", text: "Priorité VIP sur tes demandes" },
+  { icon: "pricetag", key: "premiumAd.b1" },
+  { icon: "trending-up", key: "premiumAd.b2" },
+  { icon: "flash", key: "premiumAd.b3" },
 ];
 
 /**
@@ -14,6 +15,7 @@ const HIGHLIGHTS = [
  * être null pendant le chargement — le prix est alors simplement masqué.
  */
 export default function PremiumAdModal({ visible, settings, onClose, onDiscover }) {
+  const { t, i18n } = useTranslation();
   return (
     <Modal visible={visible} animationType="fade" transparent onRequestClose={onClose}>
       <View style={styles.overlay}>
@@ -29,27 +31,27 @@ export default function PremiumAdModal({ visible, settings, onClose, onDiscover 
             <Ionicons name="sparkles" size={34} color="#fff" />
           </View>
 
-          <Text style={styles.eyebrow}>NOUVEAU</Text>
-          <Text style={styles.title}>Passe AIFI+</Text>
+          <Text style={styles.eyebrow}>{t("premiumAd.eyebrow")}</Text>
+          <Text style={styles.title}>{t("premiumAd.title")}</Text>
           <Text style={styles.subtitle}>
-            Débloque des frais réduits, un plafond majoré et un traitement VIP de tes demandes.
+            {t("premiumAd.subtitle")}
           </Text>
 
           <View style={styles.highlights}>
             {HIGHLIGHTS.map((h) => (
-              <View key={h.text} style={styles.highlightRow}>
+              <View key={h.key} style={styles.highlightRow}>
                 <Ionicons name={h.icon} size={16} color="#fff" style={{ marginRight: 10 }} />
-                <Text style={styles.highlightText}>{h.text}</Text>
+                <Text style={styles.highlightText}>{t(h.key)}</Text>
               </View>
             ))}
           </View>
 
-          {settings?.premiumMonthlyPrice != null && (
-            <Text style={styles.price}>À partir de {money(settings.premiumMonthlyPrice)} FCFA/mois</Text>
+          {settings?.premiumPrice != null && (
+            <Text style={styles.price}>{t("premiumAd.priceText", { price: money(settings.premiumPrice) })}</Text>
           )}
 
           <View style={styles.ctaBtn}>
-            <Text style={styles.ctaText}>Découvrir AIFI+</Text>
+            <Text style={styles.ctaText}>{t("premiumAd.cta")}</Text>
           </View>
         </Pressable>
       </View>

@@ -32,6 +32,18 @@ const fake: any = {
   ceilingTier: { findMany: async () => [] },
   notification: { create: async ({ data }: any) => { state.notifs.push(data); return data; } },
 };
+// Transaction simulée (exécution séquentielle) et écriture gardée sur lateDaysCharged.
+fake.$transaction = async (fn: any) => fn(fake);
+fake.aidRequest.updateMany = async ({ where, data }: any) => {
+  const r = state.requests.find((x: any) => x.id === where.id && (
+    typeof where.lateDaysCharged === "object"
+      ? x.lateDaysCharged < where.lateDaysCharged.lt
+      : x.lateDaysCharged === where.lateDaysCharged
+  ));
+  if (!r) return { count: 0 };
+  Object.assign(r, data);
+  return { count: 1 };
+};
 const clientPath = require.resolve(path.resolve("src/db/client.ts"));
 (require as any).cache[clientPath] = { id: clientPath, filename: clientPath, loaded: true, exports: { prisma: fake } };
 

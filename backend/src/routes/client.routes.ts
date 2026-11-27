@@ -6,7 +6,7 @@ import { prisma } from "../db/client";
 import { getClientDashboard } from "../modules/dashboard/client-dashboard.service";
 import { requestWithdrawal } from "../modules/wallet/withdrawal.service";
 import { requestAid, quoteAidRequest } from "../modules/aid-requests/aid-request.service";
-import { sendClientMessage, getThread, markThreadRead } from "../modules/messages/message.service";
+import { sendClientMessage, getThread, markThreadRead, countUnreadFromAdmin } from "../modules/messages/message.service";
 import { startRepaymentPayment, getPaymentStatus, startPremiumSubscriptionPayment } from "../modules/payments/payment.service";
 import { isMypvitConfigured } from "../config/env";
 import { validateBody } from "../middleware/validate";
@@ -168,6 +168,15 @@ router.get("/payments/:transactionId/status", async (req, res) => {
   try {
     const transaction = await getPaymentStatus((req.params.transactionId as string), req.auth!.userId);
     res.json({ status: transaction.status, amount: transaction.amount, operator: transaction.operator });
+  } catch (err: any) {
+    res.status(400).json(errorBody(err));
+  }
+});
+
+// Pastille rouge du tableau de bord : nombre de messages de l'administration non lus.
+router.get("/messages/unread-count", async (req, res) => {
+  try {
+    res.json({ count: await countUnreadFromAdmin(req.auth!.userId) });
   } catch (err: any) {
     res.status(400).json(errorBody(err));
   }

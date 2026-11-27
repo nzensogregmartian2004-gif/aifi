@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useCallback, useState } from "react";
 import { View, Text, StyleSheet, ScrollView, Pressable } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
@@ -9,6 +10,7 @@ import MobileMoneyPayModal from "../components/MobileMoneyPayModal";
 import { colors, money, fonts } from "../theme";
 
 export default function PremiumScreen({ navigation }) {
+  const { t } = useTranslation();
   const [settings, setSettings] = useState(null);
   const [dashboard, setDashboard] = useState(null);
   const [error, setError] = useState("");
@@ -31,7 +33,6 @@ export default function PremiumScreen({ navigation }) {
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const isPremium = !!dashboard?.isPremium;
-  const isLifetime = isPremium && !dashboard?.premiumExpiresAt;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.paper }}>
@@ -46,7 +47,7 @@ export default function PremiumScreen({ navigation }) {
             <Ionicons name="sparkles" size={30} color="#fff" />
           </View>
           <Text style={styles.heroTitle}>AIFI+</Text>
-          <Text style={styles.heroSubtitle}>L'abonnement qui te donne le meilleur d'AIFI.</Text>
+          <Text style={styles.heroSubtitle}>{t("premium.subtitle")}</Text>
         </View>
 
         <View style={{ paddingHorizontal: 20, paddingTop: 22 }}>
@@ -56,40 +57,43 @@ export default function PremiumScreen({ navigation }) {
             <View style={styles.statusCard}>
               <Ionicons name="checkmark-circle" size={22} color={colors.premium} />
               <View style={{ marginLeft: 12, flex: 1 }}>
-                <Text style={styles.statusTitle}>AIFI+ actif</Text>
+                <Text style={styles.statusTitle}>{t("premium.active")}</Text>
                 <Text style={styles.statusText}>
-                  {isLifetime
-                    ? "Accès à vie, offert par l'équipe AIFI."
-                    : `Valable jusqu'au ${new Date(dashboard.premiumExpiresAt).toLocaleDateString("fr-FR", { day: "2-digit", month: "long", year: "numeric" })}.`}
+                  {dashboard?.premiumExpiresAt
+                    ? `Valable jusqu'au ${new Date(dashboard.premiumExpiresAt).toLocaleDateString("fr-FR", { day: "2-digit", month: "long", year: "numeric" })}.`
+                    : t("premium.lifetimeOffered")}
                 </Text>
               </View>
             </View>
           ) : (
             <View style={styles.priceCard}>
-              <Text style={styles.priceLabel}>Abonnement mensuel</Text>
-              <Text style={styles.priceValue}>{settings ? `${money(settings.premiumMonthlyPrice)} FCFA` : "…"}</Text>
-              <Text style={styles.priceHint}>Sans engagement, résiliable à tout moment.</Text>
+              {/* AIFI+ est mensuel : 30 jours, prix réglé dans l'administration. */}
+              <Text style={styles.priceLabel}>{t("premium.monthly", "Abonnement mensuel")}</Text>
+              <Text style={styles.priceValue}>{settings ? `${money(settings.premiumPrice)} FCFA` : "…"}</Text>
+              <Text style={styles.priceHint}>
+                {t("premium.periodHintMonthly", "Valable 1 mois, renouvelable chaque mois.")}
+              </Text>
             </View>
           )}
 
-          <Text style={styles.sectionLabel}>Tes avantages</Text>
+          <Text style={styles.sectionLabel}>{t("premium.perks")}</Text>
           <View style={styles.benefitsCard}>
             <PremiumBenefitsList settings={settings} />
           </View>
 
           {!isPremium && (
             <PrimaryButton
-              title={settings ? `S'abonner — ${money(settings.premiumMonthlyPrice)} FCFA/mois` : "S'abonner"}
+              title={settings ? t("premium.subscribe", { price: money(settings.premiumPrice) }) : t("premium.subscribePlain")}
               onPress={() => setPayVisible(true)}
               disabled={!settings}
               style={{ backgroundColor: colors.premium, marginTop: 6 }}
             />
           )}
 
-          {isPremium && !isLifetime && (
+          {isPremium && (
             <>
               <PrimaryButton
-                title="Renouveler maintenant"
+                title={t("premium.renew")}
                 variant="outline"
                 onPress={() => setPayVisible(true)}
                 style={{ borderColor: colors.premium, marginTop: 6 }}
@@ -106,7 +110,7 @@ export default function PremiumScreen({ navigation }) {
       <MobileMoneyPayModal
         visible={payVisible}
         purpose="premium"
-        fixedAmount={settings?.premiumMonthlyPrice}
+        fixedAmount={settings?.premiumPrice}
         onClose={() => setPayVisible(false)}
         onDone={() => { setPayVisible(false); load(); }}
       />
@@ -149,7 +153,7 @@ const styles = StyleSheet.create({
   },
   priceLabel: { fontSize: 12, fontWeight: "700", color: colors.inkSoft, textTransform: "uppercase", letterSpacing: 0.5 },
   priceValue: { fontSize: 30, fontWeight: "800", color: colors.premium, marginTop: 6 },
-  priceHint: { fontSize: 12, color: colors.inkSoft, marginTop: 6 },
+  priceHint: { fontSize: 12, color: colors.inkSoft, marginTop: 6, textAlign: "center" },
   sectionLabel: {
     fontSize: 12, fontWeight: "700", color: colors.inkSoft, textTransform: "uppercase",
     letterSpacing: 0.5, marginTop: 18, marginBottom: 10,

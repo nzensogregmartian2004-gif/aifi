@@ -1,8 +1,10 @@
+import { useTranslation } from "react-i18next";
 import React, { useEffect, useRef, useState } from "react";
 import { View, Text, TextInput, Modal, TouchableOpacity, StyleSheet, ActivityIndicator } from "react-native";
 import { api, apiErrorMessage } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { PrimaryButton } from "./ui";
+import { OperatorLogos } from "./OperatorLogos";
 import { colors, money } from "../theme";
 
 const OPERATORS = [
@@ -12,7 +14,7 @@ const OPERATORS = [
 ];
 
 const POLL_INTERVAL_MS = 4000;
-const POLL_TIMEOUT_MS = 3 * 60 * 1000; // 3 minutes, comme recommandé par MyPVit
+const POLL_TIMEOUT_MS = 10 * 60 * 1000; // 10 minutes : la validation sur le téléphone peut arriver après 3 minutes
 
 /**
  * `aidRequest` : l'aide à rembourser. `remaining` : montant restant dû (FCFA).
@@ -30,6 +32,7 @@ export default function MobileMoneyPayModal({
   purpose = "repayment", fixedAmount,
   onClose, onDone,
 }) {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const [operator, setOperator] = useState("AIRTEL_MONEY");
   const [amount, setAmount] = useState("");
@@ -61,19 +64,19 @@ export default function MobileMoneyPayModal({
 
   async function submit() {
     const value = parseInt(effectiveAmount, 10);
-    if (!value || value <= 0) return setError("Entre un montant valide.");
+    if (!value || value <= 0) return setError(t("payModal.amountInvalid"));
     if (!isPremium && remaining != null && value > remaining) {
-      return setError(`Le montant ne peut pas dépasser le reste dû (${money(remaining)} FCFA).`);
+      return setError(t("money.exceedsDue", { amount: money(remaining) }));
     }
     const isFinalPayment = !isPremium && remaining != null && value === remaining;
     if (isPartial && !isFinalPayment && minRepaymentAmount && value < minRepaymentAmount) {
       return setError(`Le montant minimum d'une avance est de ${money(minRepaymentAmount)} FCFA.`);
     }
     if (operator !== "VISA_MASTERCARD" && !payerPhone.trim()) {
-      return setError("Le numéro Mobile Money est obligatoire.");
+      return setError(t("payModal.phoneRequired"));
     }
     if (!payerName.trim()) {
-      return setError("Le nom sur le compte est obligatoire.");
+      return setError(t("payModal.nameRequired"));
     }
     setError("");
     setStage("pending");
@@ -128,29 +131,30 @@ export default function MobileMoneyPayModal({
         <View style={styles.card}>
           {stage === "form" && (
             <>
-              <Text style={styles.title}>{isPremium ? "Passer AIFI+" : isPartial ? "Faire une avance" : "Rembourser"}</Text>
+              <Text style={styles.title}>{isPremium ? t("payModal.titlePlus") : isPartial ? t("payModal.titleAdvance") : t("payModal.titleRepay")}</Text>
 
               {!isPremium && remaining != null && (
                 <View style={styles.remainingBox}>
-                  <Text style={styles.remainingLabel}>Reste dû</Text>
+                  <Text style={styles.remainingLabel}>{t("payModal.remaining")}</Text>
                   <Text style={styles.remainingValue}>{money(remaining)} FCFA</Text>
                 </View>
               )}
 
               <Text style={styles.subtitle}>
                 {operator === "VISA_MASTERCARD"
-                  ? "Tu recevras un code de validation par SMS pour confirmer le paiement par carte."
-                  : `Tu recevras une demande de validation sur ton téléphone (${operator === "AIRTEL_MONEY" ? "Airtel Money" : "Moov Money"}).`}
+                  ? t("payModal.cardInstructions")
+                  : t("payModal.mobileInstructions", { op: operator === "AIRTEL_MONEY" ? "Airtel Money" : "Moov Money" })}
               </Text>
 
-              <Text style={styles.label}>Opérateur</Text>
+              <Text style={styles.label}>{t("payModal.operator")}</Text>
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 14 }}>
                 {OPERATORS.map((op) => (
                   <TouchableOpacity
                     key={op.code}
                     onPress={() => setOperator(op.code)}
-                    style={[styles.chip, operator === op.code && styles.chipActive]}
+                    style={[styles.chip, styles.chipRow, operator === op.code && styles.chipActive]}
                   >
+                    <OperatorLogos code={op.code} />
                     <Text style={[styles.chipText, operator === op.code && styles.chipTextActive]}>{op.label}</Text>
                   </TouchableOpacity>
                 ))}
@@ -158,11 +162,11 @@ export default function MobileMoneyPayModal({
 
               {isPremium ? (
                 <View style={[styles.fixedAmountBox, { backgroundColor: colors.premium }]}>
-                  <Text style={styles.fixedAmountText}>Abonnement mensuel : {money(fixedAmount)} FCFA</Text>
+                  <Text style={styles.fixedAmountText}>{t("premium.quarterly")} : {money(fixedAmount)} FCFA</Text>
                 </View>
               ) : isPartial ? (
                 <>
-                  <Text style={styles.label}>Montant de l'avance (FCFA)</Text>
+                  <Text style={styles.label}>{t("payModal.advanceAmount")}</Text>
                   <TextInput
                     style={styles.input}
                     value={amount}
@@ -171,18 +175,18 @@ export default function MobileMoneyPayModal({
                     keyboardType="numeric"
                   />
                   {!!minRepaymentAmount && (
-                    <Text style={styles.hint}>Minimum {money(minRepaymentAmount)} FCFA (sauf pour solder entièrement).</Text>
+                    <Text style={styles.hint}>{t("money.minHint", { amount: money(minRepaymentAmount) })}</Text>
                   )}
                 </>
               ) : (
                 <View style={styles.fixedAmountBox}>
-                  <Text style={styles.fixedAmountText}>Montant à rembourser : {money(remaining)} FCFA</Text>
+                  <Text style={styles.fixedAmountText}>{t("money.amountDue", { amount: money(remaining) })}</Text>
                 </View>
               )}
 
               {operator !== "VISA_MASTERCARD" && (
                 <>
-                  <Text style={styles.label}>Numéro {operator === "AIRTEL_MONEY" ? "Airtel Money" : "Moov Money"}</Text>
+                  <Text style={styles.label}>{t("payModal.phoneLabel", { op: operator === "AIRTEL_MONEY" ? "Airtel Money" : "Moov Money" })}</Text>
                   <TextInput
                     style={styles.input}
                     value={payerPhone}
@@ -193,23 +197,23 @@ export default function MobileMoneyPayModal({
                 </>
               )}
 
-              <Text style={styles.label}>Nom sur le compte</Text>
+              <Text style={styles.label}>{t("payModal.accountName")}</Text>
               <TextInput
                 style={styles.input}
                 value={payerName}
                 onChangeText={setPayerName}
-                placeholder="Nom et prénom"
+                placeholder={t("payModal.namePlaceholder")}
               />
 
               {!!error && <Text style={{ color: colors.danger, marginTop: 10, marginBottom: 2 }}>{error}</Text>}
 
               <PrimaryButton
-                title={isPremium ? "S'abonner" : isPartial ? "Envoyer l'avance" : `Rembourser ${remaining != null ? money(remaining) + " FCFA" : ""}`}
+                title={isPremium ? t("payModal.subscribe") : isPartial ? t("payModal.sendAdvance") : t("payModal.repayAmount", { amount: remaining != null ? money(remaining) + " FCFA" : "" })}
                 onPress={submit}
                 style={{ marginTop: 14 }}
               />
               <TouchableOpacity onPress={close} style={{ marginTop: 12, alignItems: "center" }}>
-                <Text style={{ color: colors.inkSoft }}>Annuler</Text>
+                <Text style={{ color: colors.inkSoft }}>{t("payModal.cancel")}</Text>
               </TouchableOpacity>
             </>
           )}
@@ -218,13 +222,13 @@ export default function MobileMoneyPayModal({
             <View style={{ alignItems: "center", paddingVertical: 10 }}>
               <ActivityIndicator color={isPremium ? colors.premium : colors.gold} size="large" />
               <Text style={[styles.title, { marginTop: 16, textAlign: "center" }]}>
-                {operator === "VISA_MASTERCARD" ? "Valide avec le code reçu par SMS" : "Valide sur ton téléphone"}
+                {operator === "VISA_MASTERCARD" ? t("payModal.cardHint") : t("payModal.mobileHint")}
               </Text>
               <Text style={[styles.subtitle, { textAlign: "center" }]}>
-                Une demande de paiement de {money(effectiveAmount)} FCFA a été envoyée.{" "}
+                {t("money.requestSent", { amount: money(effectiveAmount) })}{" "}
                 {operator === "VISA_MASTERCARD"
-                  ? "Suis les instructions reçues par SMS pour confirmer."
-                  : "Confirme-la avec ton code Mobile Money."}
+                  ? t("payModal.cardConfirm")
+                  : t("payModal.mobileConfirm")}
               </Text>
             </View>
           )}
@@ -235,39 +239,39 @@ export default function MobileMoneyPayModal({
                 <Text style={{ fontSize: 34, color: "#fff" }}>{isPremium ? "👑" : "✓"}</Text>
               </View>
               <Text style={[styles.title, { textAlign: "center", color: isPremium ? colors.premium : colors.success, marginTop: 14 }]}>
-                {isPremium ? "Bienvenue dans AIFI+" : isPartial ? "Avance confirmée" : "Remboursement confirmé"}
+                {isPremium ? t("money.welcomePremium") : isPartial ? t("money.advanceConfirmed") : t("money.repaymentConfirmed")}
               </Text>
               <Text style={[styles.subtitle, { textAlign: "center", marginBottom: 4 }]}>
                 {isPremium
-                  ? "Ton abonnement est actif. Profite dès maintenant de tous tes avantages."
+                  ? t("money.premiumActive")
                   : isPartial
-                  ? "Ton avance a bien été reçue et déduite de ce que tu dois."
-                  : "Ton solde est réglé, merci !"}
+                  ? t("money.advanceReceived")
+                  : t("money.settled")}
               </Text>
 
               <View style={styles.receiptBox}>
                 <View style={styles.receiptRow}>
-                  <Text style={styles.receiptLabel}>Montant</Text>
+                  <Text style={styles.receiptLabel}>{t("money.amount")}</Text>
                   <Text style={styles.receiptValue}>{money(effectiveAmount)} FCFA</Text>
                 </View>
                 <View style={styles.receiptRow}>
-                  <Text style={styles.receiptLabel}>Opérateur</Text>
+                  <Text style={styles.receiptLabel}>{t("payModal.operator")}</Text>
                   <Text style={styles.receiptValue}>{OPERATORS.find((o) => o.code === operator)?.label}</Text>
                 </View>
                 <View style={styles.receiptRow}>
-                  <Text style={styles.receiptLabel}>Compte</Text>
+                  <Text style={styles.receiptLabel}>{t("money.account")}</Text>
                   <Text style={styles.receiptValue}>{operator === "VISA_MASTERCARD" ? payerName : payerPhone}</Text>
                 </View>
                 <View style={styles.receiptRow}>
-                  <Text style={styles.receiptLabel}>Date</Text>
+                  <Text style={styles.receiptLabel}>{t("money.date")}</Text>
                   <Text style={styles.receiptValue}>
-                    {confirmedAt?.toLocaleDateString("fr-FR", { day: "2-digit", month: "long", year: "numeric" })} à{" "}
+                    {confirmedAt?.toLocaleDateString("fr-FR", { day: "2-digit", month: "long", year: "numeric" })} {t("money.at")}{" "}
                     {confirmedAt?.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
                   </Text>
                 </View>
                 {!isPremium && remaining != null && (
                   <View style={[styles.receiptRow, { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 10, marginTop: 4 }]}>
-                    <Text style={styles.receiptLabel}>Reste dû après cette opération</Text>
+                    <Text style={styles.receiptLabel}>{t("money.remainingAfter")}</Text>
                     <Text style={[styles.receiptValue, { fontWeight: "800" }]}>
                       {money(Math.max(0, remaining - Number(effectiveAmount || 0)))} FCFA
                     </Text>
@@ -276,7 +280,7 @@ export default function MobileMoneyPayModal({
               </View>
 
               <PrimaryButton
-                title="Fermer"
+                title={t("money.close")}
                 onPress={close}
                 style={{ marginTop: 18, width: "100%", backgroundColor: isPremium ? colors.premium : colors.gold }}
               />
@@ -287,15 +291,15 @@ export default function MobileMoneyPayModal({
             <View style={{ alignItems: "center", paddingVertical: 10 }}>
               <Text style={{ fontSize: 40 }}>✕</Text>
               <Text style={[styles.title, { textAlign: "center", color: colors.danger }]}>
-                {stage === "failed" ? "Paiement échoué" : "Toujours en attente"}
+                {stage === "failed" ? t("money.failed") : t("money.pending")}
               </Text>
               <Text style={[styles.subtitle, { textAlign: "center" }]}>
                 {stage === "failed"
-                  ? "Le paiement n'a pas abouti (fonds insuffisants, annulation…). Tu peux réessayer."
-                  : "On n'a pas encore reçu la confirmation. Si l'argent a été débité, contacte l'administrateur par message pour qu'il vérifie."}
+                  ? t("money.failedText")
+                  : t("money.pendingText")}
               </Text>
               <View style={{ flexDirection: "row", gap: 10, marginTop: 16, width: "100%" }}>
-                <PrimaryButton title="Réessayer" onPress={() => setStage("form")} style={{ flex: 1 }} />
+                <PrimaryButton title={t("money.retry")} onPress={() => setStage("form")} style={{ flex: 1 }} />
               </View>
             </View>
           )}
@@ -326,6 +330,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14, paddingVertical: 9, borderRadius: 20, backgroundColor: colors.paper,
     borderWidth: 1, borderColor: colors.line,
   },
+  chipRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   chipActive: { backgroundColor: colors.ink, borderColor: colors.ink },
   chipText: { fontSize: 13, fontWeight: "600", color: colors.ink },
   chipTextActive: { color: colors.white },

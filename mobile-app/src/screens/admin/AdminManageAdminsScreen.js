@@ -1,11 +1,12 @@
 import React, { useCallback, useState } from "react";
-import { View, Text, TextInput, StyleSheet, FlatList, Pressable, Alert } from "react-native";
+import { View, Text, TextInput, StyleSheet, Pressable, Alert, ScrollView, ActivityIndicator } from "react-native";
+import { useTranslation } from "react-i18next";
 import { useFocusEffect } from "@react-navigation/native";
 import * as Clipboard from "expo-clipboard";
-import { Ionicons } from "@expo/vector-icons";
 import { api, apiErrorMessage } from "../../api/client";
-import { Card, ScreenTitle, PrimaryButton, EmptyState } from "../../components/ui";
+import { Card, ScreenTitle } from "../../components/ui";
 import { colors } from "../../theme";
+import { useAuth } from "../../context/AuthContext";
 
 function generatePassword() {
   // 8 caractères, lisibles à l'oral pour être communiqués par téléphone/SMS
@@ -15,13 +16,33 @@ function generatePassword() {
   return out;
 }
 
+function Btn({ label, onPress, disabled, danger }) {
+  return (
+    <Pressable onPress={onPress} disabled={disabled} style={[styles.btn, danger && styles.btnDanger, disabled && { opacity: 0.5 }]}>
+      <Text style={[styles.btnText, danger && { color: colors.danger }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function Badge({ text, color }) {
+  return (
+    <View style={[styles.badge, { backgroundColor: color }]}>
+      <Text style={styles.badgeText}>{text}</Text>
+    </View>
+  );
+}
+
 export default function AdminManageAdminsScreen() {
+  const { t } = useTranslation();
+  const { user } = useAuth();
+  const isSuper = !!user?.isSuperAdmin;
   const [admins, setAdmins] = useState([]);
+  const [audit, setAudit] = useState([]);
   const [error, setError] = useState("");
+  const [busyId, setBusyId] = useState("");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState(generatePassword());
-  const [showPassword, setShowPassword] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
 
@@ -29,40 +50,89 @@ export default function AdminManageAdminsScreen() {
     try {
       const { data } = await api.get("/admin/admins");
       setAdmins(data);
+      if (isSuper) {
+        const res = await api.get("/admin/admins/audit");
+        setAudit(res.data);
+      }
       setError("");
     } catch (err) {
       setError(apiErrorMessage(err));
     }
-  }, []);
+  }, [isSuper]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
-  async function copyCredentials() {
-    await Clipboard.setStringAsync(`Téléphone : ${phone}\nMot de passe : ${password}`);
-    Alert.alert("Copié", "Identifiants copiés — tu peux les coller dans un SMS ou un message.");
+  function confirm(title, body, onYes) {
+    Alert.alert(title, body, [
+      { text: t("admins.cancel"), style: "cancel" },
+      { text: t("admins.confirm"), onPress: onYes },
+    ]);
+  }
+
+  async function mutate(id, request) {
+    setBusyId(id);
+    try {
+      await request();
+      await load();
+    } catch (err) {
+      Alert.alert(t("admins.errorTitle"), apiErrorMessage(err));
+    } finally {
+      setBusyId("");
+    }
+  }
+
+  function toggleSuper(admin) {
+    const next = !admin.isSuperAdmin;
+    confirm(
+      t(next ? "admins.grantTitle" : "admins.revokeTitle", { name: admin.name }),
+      t(next ? "admins.grantBody" : "admins.revokeBody"),
+      () => mutate(admin.id, () => api.patch(`/admin/admins/${admin.id}/super`, { isSuperAdmin: next }))
+    );
+  }
+
+  function toggleStatus(admin) {
+    const next = admin.status === "SUSPENDED" ? "ACTIVE" : "SUSPENDED";
+    confirm(
+      t(next === "SUSPENDED" ? "admins.suspendTitle" : "admins.reactivateTitle", { name: admin.name }),
+      t(next === "SUSPENDED" ? "admins.suspendBody" : "admins.reactivateBody", { name: admin.name }),
+      () => mutate(admin.id, () => api.patch(`/admin/admins/${admin.id}/status`, { status: next }))
+    );
+  }
+
+  function resetPassword(admin) {
+    const newPassword = generatePassword();
+    confirm(t("admins.resetTitle", { name: admin.name }), t("admins.resetBody"), () =>
+      mutate(admin.id, async () => {
+        await api.post(`/admin/admins/${admin.id}/reset-password`, { newPassword });
+        Alert.alert(
+          t("admins.resetDoneTitle"),
+          t("admins.resetDoneBody", { name: admin.name, phone: admin.phone, password: newPassword }),
+          [
+            {
+              text: t("admins.copy"),
+              onPress: () => Clipboard.setStringAsync(`${t("admins.phone")} : ${admin.phone}\n${t("admins.password")} : ${newPassword}`),
+            },
+            { text: "OK" },
+          ]
+        );
+      })
+    );
   }
 
   async function submit() {
     setFormError("");
-    if (!name.trim() || !phone.trim()) {
-      setFormError("Le nom et le numéro sont obligatoires.");
-      return;
-    }
-    if (password.length < 6) {
-      setFormError("Le mot de passe doit contenir au moins 6 caractères.");
-      return;
-    }
+    if (!name.trim() || !phone.trim()) return setFormError(t("admins.requiredFields"));
+    if (password.length < 8) return setFormError(t("admins.passwordShort"));
     setSubmitting(true);
     try {
       await api.post("/admin/admins", { name, phone, password });
-      Alert.alert(
-        "Administrateur créé",
-        `Communique ces identifiants à ${name} pour qu'il/elle se connecte directement côté admin :\n\nTéléphone : ${phone}\nMot de passe : ${password}`,
-        [
-          { text: "Copier les identifiants", onPress: copyCredentials },
-          { text: "OK" },
-        ]
-      );
+      Alert.alert(t("admins.createdTitle"), t("admins.createdBody", { name, phone, password }), [
+        {
+          text: t("admins.copy"),
+          onPress: () => Clipboard.setStringAsync(`${t("admins.phone")} : ${phone}\n${t("admins.password")} : ${password}`),
+        },
+        { text: "OK" },
+      ]);
       setName("");
       setPhone("");
       setPassword(generatePassword());
@@ -75,85 +145,101 @@ export default function AdminManageAdminsScreen() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.paper, padding: 20, paddingTop: 60 }}>
-      <ScreenTitle subtitle="Donne à un membre de confiance un accès direct côté administration">
-        Gérer les administrateurs
-      </ScreenTitle>
+    <ScrollView style={{ flex: 1, backgroundColor: colors.paper }} contentContainerStyle={styles.content}>
+      <ScreenTitle>{t("admins.title")}</ScreenTitle>
+      {!!error && <Text style={styles.error}>{error}</Text>}
+
+      {isSuper ? (
+        <Card>
+          <Text style={styles.sectionTitle}>{t("admins.createTitle")}</Text>
+          <TextInput style={styles.input} placeholder={t("admins.name")} value={name} onChangeText={setName} />
+          <TextInput style={styles.input} placeholder={t("admins.phone")} value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
+          <TextInput style={styles.input} placeholder={t("admins.password")} value={password} onChangeText={setPassword} autoCapitalize="none" />
+          {!!formError && <Text style={styles.error}>{formError}</Text>}
+          <Btn label={submitting ? "…" : t("admins.create")} onPress={submit} disabled={submitting} />
+        </Card>
+      ) : (
+        <Card>
+          <Text style={styles.muted}>{t("admins.readOnly")}</Text>
+        </Card>
+      )}
 
       <Card>
-        <Text style={styles.cardTitle}>Créer un nouvel administrateur</Text>
-        <Text style={styles.helperText}>
-          Le compte créé est actif immédiatement (pas de validation nécessaire). Communique ensuite le numéro et le
-          mot de passe à la personne concernée pour qu'elle se connecte directement côté admin.
-        </Text>
-
-        {!!formError && <Text style={styles.error}>{formError}</Text>}
-
-        <Text style={styles.label}>Nom complet</Text>
-        <TextInput style={styles.input} value={name} onChangeText={setName} placeholder="Nom et prénom" />
-
-        <Text style={styles.label}>Téléphone</Text>
-        <TextInput style={styles.input} value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="ex : 077000000" />
-
-        <Text style={styles.label}>Mot de passe</Text>
-        <View style={styles.passwordRow}>
-          <TextInput
-            style={styles.passwordInput}
-            value={password}
-            onChangeText={setPassword}
-            secureTextEntry={!showPassword}
-          />
-          <Pressable onPress={() => setShowPassword((v) => !v)} style={styles.eyeButton} hitSlop={10}>
-            <Ionicons name={showPassword ? "eye-off-outline" : "eye-outline"} size={20} color={colors.inkSoft} />
-          </Pressable>
-        </View>
-        <PrimaryButton
-          title="Générer un nouveau mot de passe"
-          variant="outline"
-          onPress={() => setPassword(generatePassword())}
-          style={{ marginTop: 10 }}
-        />
-
-        <PrimaryButton title="Créer l'administrateur" onPress={submit} loading={submitting} style={{ marginTop: 16 }} />
+        <Text style={styles.sectionTitle}>{t("admins.listTitle")}</Text>
+        {admins.length === 0 ? (
+          <Text style={styles.muted}>{t("admins.empty")}</Text>
+        ) : (
+          admins.map((admin) => {
+            const isMe = admin.id === user?.id;
+            const busy = busyId === admin.id;
+            return (
+              <View key={admin.id} style={styles.row}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.name}>{admin.name}{isMe ? ` · ${t("admins.badgeYou")}` : ""}</Text>
+                  <Text style={styles.muted}>{admin.phone}</Text>
+                  <View style={styles.badges}>
+                    {admin.isSuperAdmin && <Badge text={t("admins.badgeSuper")} color={colors.gold} />}
+                    {admin.status === "SUSPENDED" && <Badge text={t("admins.badgeSuspended")} color={colors.danger} />}
+                  </View>
+                  {isSuper && !isMe && (
+                    <View style={styles.actions}>
+                      <Btn label={admin.isSuperAdmin ? t("admins.actionRevoke") : t("admins.actionGrant")} onPress={() => toggleSuper(admin)} disabled={busy} />
+                      <Btn
+                        label={admin.status === "SUSPENDED" ? t("admins.actionReactivate") : t("admins.actionSuspend")}
+                        onPress={() => toggleStatus(admin)}
+                        disabled={busy}
+                        danger={admin.status !== "SUSPENDED"}
+                      />
+                      <Btn label={t("admins.actionReset")} onPress={() => resetPassword(admin)} disabled={busy} />
+                    </View>
+                  )}
+                </View>
+                {busy && <ActivityIndicator color={colors.gold} />}
+              </View>
+            );
+          })
+        )}
       </Card>
 
-      <Text style={styles.sectionLabel}>Administrateurs existants</Text>
-      {!!error && <Text style={styles.error}>{error}</Text>}
-      <FlatList
-        data={admins}
-        keyExtractor={(item) => item.id}
-        style={{ marginTop: 4 }}
-        ListEmptyComponent={<EmptyState text="Aucun administrateur trouvé." />}
-        renderItem={({ item }) => (
-          <Card>
-            <Text style={styles.adminName}>{item.name}</Text>
-            <Text style={styles.adminMeta}>{item.phone}</Text>
-            <Text style={styles.adminMeta}>
-              Créé le {new Date(item.createdAt).toLocaleDateString("fr-FR")}
-            </Text>
-          </Card>
-        )}
-      />
-    </View>
+      {isSuper && (
+        <Card>
+          <Text style={styles.sectionTitle}>{t("admins.auditTitle")}</Text>
+          {audit.length === 0 ? (
+            <Text style={styles.muted}>{t("admins.auditEmpty")}</Text>
+          ) : (
+            audit.map((entry) => (
+              <View key={entry.id} style={styles.auditRow}>
+                <Text style={styles.name}>{t(`admins.audit.${entry.action}`)}</Text>
+                <Text style={styles.muted}>
+                  {t("admins.auditLine", {
+                    by: entry.admin?.name ?? "—",
+                    target: entry.after?.name ?? "—",
+                    date: new Date(entry.createdAt).toLocaleString(),
+                  })}
+                </Text>
+              </View>
+            ))
+          )}
+        </Card>
+      )}
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  cardTitle: { fontSize: 15, fontWeight: "700", color: colors.ink, marginBottom: 6 },
-  helperText: { fontSize: 12.5, color: colors.inkSoft, lineHeight: 18, marginBottom: 12 },
-  label: { fontSize: 11.5, fontWeight: "700", color: colors.inkSoft, textTransform: "uppercase", letterSpacing: 0.4, marginBottom: 6, marginTop: 12 },
-  input: {
-    borderWidth: 1, borderColor: colors.line, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 11,
-    fontSize: 15, backgroundColor: "#fff", color: colors.ink,
-  },
-  passwordRow: {
-    flexDirection: "row", alignItems: "center", borderWidth: 1, borderColor: colors.line,
-    borderRadius: 8, backgroundColor: "#fff",
-  },
-  passwordInput: { flex: 1, paddingHorizontal: 12, paddingVertical: 11, fontSize: 15, color: colors.ink },
-  eyeButton: { paddingHorizontal: 12, paddingVertical: 11 },
-  error: { color: colors.danger, backgroundColor: colors.dangerSoft, padding: 10, borderRadius: 8, marginBottom: 10, fontSize: 13 },
-  sectionLabel: { fontSize: 13, fontWeight: "700", color: colors.inkSoft, textTransform: "uppercase", marginTop: 20, marginBottom: 8 },
-  adminName: { fontSize: 15, fontWeight: "700", color: colors.ink },
-  adminMeta: { fontSize: 12.5, color: colors.inkSoft, marginTop: 2 },
+  content: { padding: 20, paddingBottom: 40, gap: 12 },
+  sectionTitle: { fontSize: 15, fontWeight: "800", color: colors.ink, marginBottom: 10 },
+  input: { borderWidth: 1, borderColor: colors.line, borderRadius: 10, padding: 12, marginBottom: 10, backgroundColor: colors.white, color: colors.ink },
+  error: { color: colors.danger, fontSize: 13, marginBottom: 8 },
+  muted: { fontSize: 12.5, color: colors.inkSoft },
+  row: { flexDirection: "row", alignItems: "flex-start", gap: 10, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.line },
+  name: { fontSize: 14, fontWeight: "700", color: colors.ink },
+  badges: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 6 },
+  badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
+  badgeText: { color: colors.white, fontSize: 11, fontWeight: "700" },
+  actions: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 10 },
+  btn: { borderWidth: 1, borderColor: colors.ink, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 7 },
+  btnDanger: { borderColor: colors.danger },
+  btnText: { fontSize: 12, fontWeight: "700", color: colors.ink },
+  auditRow: { paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.line },
 });

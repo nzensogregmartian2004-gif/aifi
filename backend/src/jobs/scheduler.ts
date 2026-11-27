@@ -5,6 +5,7 @@ import { applyLateSurcharges } from "./late-surcharge.job";
 import { sendRepaymentReminders } from "./repayment-reminder.job";
 import { flagStalePayments } from "./stale-payment.job";
 import { expirePremiumSubscriptions } from "./expire-premium.job";
+import { normalizeTrustPointsFloor } from "../modules/points/points.service";
 import { getSecret } from "../modules/payments/mypvit.client";
 import { isMypvitConfigured, configuredOperators } from "../config/env";
 
@@ -22,6 +23,10 @@ async function runSafely<T>(label: string, job: () => Promise<T>): Promise<T | n
 }
 
 export function startScheduler() {
+  // Plancher de points : tout client sous 10 points est remonté à 10 (une seule
+  // fois au démarrage, opération idempotente), puis son plafond est recalculé.
+  void runSafely("plancher de points de confiance", () => normalizeTrustPointsFloor());
+
   // tous les jours à 6h, heure de Libreville (Gabon, UTC+1)
   cron.schedule("0 6 * * *", async () => {
     // Retards : jour de grâce (message) puis majoration quotidienne. Pas de blocage de compte.
@@ -31,6 +36,13 @@ export function startScheduler() {
     const premiumRemindResult = await runSafely("rappels AIFI+", () => sendPremiumExpiryReminders());
     await runSafely("purge des tentatives de connexion", () => purgeOldLoginAttempts());
     console.log("[scheduler]", surchargeResult, reminderResult, premiumResult, premiumRemindResult);
+  }, { timezone: "Africa/Libreville" });
+
+  // AIFI+ est mensuel : les avantages doivent s'arrêter dès la fin du mois, sans
+  // attendre le passage de 6h. On vérifie les échéances toutes les heures.
+  cron.schedule("5 * * * *", async () => {
+    const result = await runSafely("expiration AIFI+ (horaire)", () => expirePremiumSubscriptions());
+    if (result && result.expired > 0) console.log("[scheduler] abonnements AIFI+ expirés :", result.expired);
   }, { timezone: "Africa/Libreville" });
 
   // La clé secrète MyPVit expire au bout d'1h : renouvellement toutes les 45 min,

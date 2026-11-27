@@ -44,6 +44,11 @@ export async function getThread(clientId: string) {
   });
 }
 
+/** Nombre de messages de l'administration que le client n'a pas encore lus. */
+export async function countUnreadFromAdmin(clientId: string) {
+  return prisma.message.count({ where: { clientId, senderRole: "ADMIN", read: false } });
+}
+
 export async function markThreadRead(clientId: string, readerRole: "CLIENT" | "ADMIN") {
   // Le client marque comme lus les messages envoyés par l'admin, et vice versa.
   const otherRole = readerRole === "CLIENT" ? "ADMIN" : "CLIENT";

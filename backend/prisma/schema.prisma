@@ -212,7 +212,7 @@ model AppSettings {
   serviceFeePercent  Int    @default(33)
   premiumServiceFeePercent  Int @default(25)
   premiumPrice              Int @default(5000)
-  premiumDurationDays       Int @default(90)
+  premiumDurationDays       Int @default(30)
   freePointsCap             Int @default(150)
   premiumGraceDays          Int @default(3)
   standardGraceDays         Int @default(1)   // jours de grâce des clients simples

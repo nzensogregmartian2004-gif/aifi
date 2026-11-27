@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useRef, useState } from "react";
 import {
   View,
@@ -44,6 +45,7 @@ function PasswordRule({ met, text }) {
 }
 
 export default function RegisterScreen({ navigation, route }) {
+  const { t } = useTranslation();
   const { register, login } = useAuth();
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -66,21 +68,21 @@ export default function RegisterScreen({ navigation, route }) {
     }).start();
   }, []);
 
-  const hasMinLength = password.length >= 6;
+  const hasMinLength = password.length >= 8;
   const hasLetterAndNumber =
     /[a-zA-Z]/.test(password) && /[0-9]/.test(password);
 
   async function handleRegister() {
     setError("");
     if (!firstName.trim() || !lastName.trim() || !phone.trim()) {
-      return setError("Le prénom, le nom et le numéro sont obligatoires.");
+      return setError(t("auth.register.missingFields"));
     }
     if (!hasMinLength) {
-      return setError("Le mot de passe doit contenir au moins 6 caractères.");
+      return setError(t("auth.register.passwordShort"));
     }
     if (!acceptTerms) {
       return setError(
-        "Tu dois accepter les Conditions générales pour continuer.",
+        t("auth.register.termsRequired"),
       );
     }
     setLoading(true);
@@ -114,7 +116,7 @@ export default function RegisterScreen({ navigation, route }) {
           <Text style={styles.wordmark}>AIFI</Text>
 
           <View style={styles.card}>
-            <Text style={styles.title}>Créons ton compte</Text>
+            <Text style={styles.title}>{t("auth.register.title")}</Text>
             <Text style={styles.subtitle}>
               Parle-nous un peu de toi{" "}
               <Text style={styles.subtitleItalic}>
@@ -125,38 +127,38 @@ export default function RegisterScreen({ navigation, route }) {
 
             {!!error && <Text style={styles.error}>{error}</Text>}
 
-            <Field label="Prénom">
+            <Field label={t("auth.register.firstName")}>
               <TextInput
                 style={styles.input}
                 value={firstName}
                 onChangeText={setFirstName}
-                placeholder="ex : Jean"
+                placeholder={t("auth.register.firstPlaceholder")}
                 placeholderTextColor="#A3AEC2"
               />
             </Field>
 
-            <Field label="Nom">
+            <Field label={t("auth.register.lastName")}>
               <TextInput
                 style={styles.input}
                 value={lastName}
                 onChangeText={setLastName}
-                placeholder="ex : Dupont"
+                placeholder={t("auth.register.lastPlaceholder")}
                 placeholderTextColor="#A3AEC2"
               />
             </Field>
 
-            <Field label="Numéro de téléphone">
+            <Field label={t("auth.register.phone")}>
               <TextInput
                 style={styles.input}
                 value={phone}
                 onChangeText={setPhone}
                 keyboardType="phone-pad"
-                placeholder="ex : 077000000"
+                placeholder={t("auth.register.phonePlaceholder")}
                 placeholderTextColor="#A3AEC2"
               />
             </Field>
 
-            <Field label="Mot de passe">
+            <Field label={t("auth.register.password")}>
               <TextInput
                 style={[styles.input, { flex: 1 }]}
                 value={password}
@@ -178,20 +180,20 @@ export default function RegisterScreen({ navigation, route }) {
               </Pressable>
             </Field>
             <View style={{ marginTop: 6 }}>
-              <PasswordRule met={hasMinLength} text="Au moins 6 caractères" />
+              <PasswordRule met={hasMinLength} text={t("auth.register.ruleLength")} />
               <PasswordRule
                 met={hasLetterAndNumber}
-                text="Un mélange de lettres et de chiffres (recommandé)"
+                text={t("auth.register.ruleMix")}
               />
             </View>
 
-            <Field label="Code de parrainage (facultatif)">
+            <Field label={t("auth.register.referral")}>
               <TextInput
                 style={styles.input}
                 value={referralCode}
                 onChangeText={setReferralCode}
                 autoCapitalize="characters"
-                placeholder="ex : A1B2C3D4"
+                placeholder={t("auth.register.referralPlaceholder")}
                 placeholderTextColor="#A3AEC2"
               />
             </Field>
@@ -210,12 +212,12 @@ export default function RegisterScreen({ navigation, route }) {
               </View>
               <Text style={styles.termsText}>
                 J'accepte les{" "}
-                <Text style={styles.termsLink}>Conditions générales</Text>
+                <Text style={styles.termsLink}>{t("auth.register.terms")}</Text>
               </Text>
             </Pressable>
 
             <PrimaryButton
-              title="Continuer"
+              title={t("auth.register.submit")}
               onPress={handleRegister}
               loading={loading}
               style={{ marginTop: 22 }}
@@ -223,9 +225,9 @@ export default function RegisterScreen({ navigation, route }) {
           </View>
 
           <View style={styles.footerRow}>
-            <Text style={styles.footerText}>Tu as déjà un compte ? </Text>
+            <Text style={styles.footerText}>{t("auth.register.haveAccount")} </Text>
             <Pressable onPress={() => navigation.navigate("Login")}>
-              <Text style={styles.footerLink}>Me connecter</Text>
+              <Text style={styles.footerLink}>{t("auth.register.login")}</Text>
             </Pressable>
           </View>
         </Animated.View>

@@ -34,6 +34,9 @@ interface SettingsUpdate {
   communityLinks?: { label: string; url: string }[];
 }
 
+/** AIFI+ est un abonnement mensuel : la durée est fixée à 30 jours, non modifiable. */
+export const PREMIUM_DURATION_DAYS = 30;
+
 export async function updateSettings(data: SettingsUpdate) {
   for (const [key, value] of Object.entries(data)) {
     if (typeof value === "number" && value < 0) {
@@ -55,6 +58,8 @@ export async function updateSettings(data: SettingsUpdate) {
     where: { id: "singleton" },
     data: {
       ...rest,
+      // Toujours 30 jours, quel que soit ce que l'écran envoie encore.
+      premiumDurationDays: PREMIUM_DURATION_DAYS,
       ...(communityLinks !== undefined
         ? { communityLinks: communityLinks as unknown as Prisma.InputJsonValue }
         : {}),

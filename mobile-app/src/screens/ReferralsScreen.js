@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useCallback, useState } from "react";
 import { View, Text, FlatList, StyleSheet, RefreshControl, Share, Alert } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
@@ -10,6 +11,7 @@ import { colors } from "../theme";
 const SHARE_BASE_URL = "https://aifi.app/inscription";
 
 export default function ReferralsScreen() {
+  const { t, i18n } = useTranslation();
   const [referralCode, setReferralCode] = useState(null);
   const [referrals, setReferrals] = useState([]);
   const [error, setError] = useState("");
@@ -40,12 +42,12 @@ export default function ReferralsScreen() {
 
   async function copyCode() {
     await Clipboard.setStringAsync(referralCode);
-    Alert.alert("Copié", "Le code de parrainage a été copié.");
+    Alert.alert(t("referrals.copiedTitle"), t("referrals.copiedText"));
   }
 
   async function shareLinkNow() {
     try {
-      await Share.share({ message: `Rejoins-moi sur AIFI avec mon code de parrainage ${referralCode} : ${shareLink}` });
+      await Share.share({ message: t("referrals.shareMessage", { code: referralCode, link: shareLink }) });
     } catch {
       // partage annulé, rien à faire
     }
@@ -54,16 +56,16 @@ export default function ReferralsScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.paper, paddingTop: 60 }}>
       <View style={{ paddingHorizontal: 20 }}>
-        <ScreenTitle subtitle="Invite tes proches et gagne des récompenses">Mon parrainage</ScreenTitle>
+        <ScreenTitle subtitle={t("referrals.subtitle")}>{t("referrals.title")}</ScreenTitle>
 
         {!!error && <Card><Text style={{ color: colors.danger }}>{error}</Text></Card>}
 
         <Card>
-          <Text style={styles.label}>Ton code de parrainage</Text>
+          <Text style={styles.label}>{t("referrals.yourCode")}</Text>
           <Text style={styles.code}>{referralCode || "..."}</Text>
           <View style={{ flexDirection: "row", gap: 10, marginTop: 12 }}>
-            <PrimaryButton title="Copier le code" onPress={copyCode} variant="outline" style={{ flex: 1 }} />
-            <PrimaryButton title="Partager" onPress={shareLinkNow} style={{ flex: 1 }} />
+            <PrimaryButton title={t("referrals.copy")} onPress={copyCode} variant="outline" style={{ flex: 1 }} />
+            <PrimaryButton title={t("referrals.share")} onPress={shareLinkNow} style={{ flex: 1 }} />
           </View>
         </Card>
 
@@ -75,14 +77,14 @@ export default function ReferralsScreen() {
         keyExtractor={(item) => item.id}
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40, paddingTop: 8 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.gold} />}
-        ListEmptyComponent={<EmptyState text="Tu n'as encore parrainé personne." />}
+        ListEmptyComponent={<EmptyState text={t("referrals.empty")} />}
         renderItem={({ item }) => (
           <Card style={{ marginBottom: 8, paddingVertical: 12 }}>
             <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
               <View>
                 <Text style={{ fontSize: 14.5, fontWeight: "600", color: colors.ink }}>{item.name}</Text>
                 <Text style={{ fontSize: 11.5, color: colors.inkSoft, marginTop: 2 }}>
-                  Inscrit le {new Date(item.createdAt).toLocaleDateString("fr-FR")}
+                  {t("referrals.joinedOn", { date: new Date(item.createdAt).toLocaleDateString(i18n.language) })}
                 </Text>
               </View>
               <Badge status={item.status} />

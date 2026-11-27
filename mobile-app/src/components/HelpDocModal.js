@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useEffect, useState } from "react";
 import { View, Text, StyleSheet, Modal, ScrollView, Pressable } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -6,32 +7,33 @@ import { colors, fonts, money } from "../theme";
 
 const FAQ = [
   {
-    q: "Comment fonctionne AIFI ?",
-    a: "AIFI est ton cercle d'entraide. Chaque bon comportement te rapporte des points, qui font grandir ton plafond d'aide. Tu peux demander une aide, la rembourser directement par Mobile Money ou carte, et parrainer d'autres personnes pour gagner des bonus.",
+    q: "faqHelp.1.q",
+    a: "faqHelp.1.a",
   },
   {
-    q: "Combien de temps ai-je pour rembourser ?",
-    a: "Le délai dépend du montant demandé — retrouve-le dans le tableau ci-dessus, ou dans le détail affiché avant que tu ne confirmes ta demande.",
+    q: "faqHelp.2.q",
+    a: "faqHelp.2.a",
   },
   {
-    q: "Que se passe-t-il si je suis en retard ?",
-    a: "Un rappel est envoyé avant l'échéance, puis un autre le jour même. En cas de retard, une pénalité de points est ensuite appliquée à ton compte.",
+    q: "faqHelp.3.q",
+    a: "faqHelp.3.a",
   },
   {
-    q: "Comment mon compte est-il validé ?",
-    a: "Un administrateur vérifie ta pièce d'identité et ton selfie envoyés dans la messagerie juste après ton inscription. Tu reçois une notification une fois validé.",
+    q: "faqHelp.4.q",
+    a: "faqHelp.4.a",
   },
 ];
 
 function FaqItem({ item }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   return (
     <Pressable style={styles.faqItem} onPress={() => setOpen((v) => !v)}>
       <View style={styles.faqHeader}>
-        <Text style={styles.faqQuestion}>{item.q}</Text>
+        <Text style={styles.faqQuestion}>{t(item.q)}</Text>
         <Ionicons name={open ? "chevron-up" : "chevron-down"} size={18} color={colors.inkSoft} />
       </View>
-      {open && <Text style={styles.faqAnswer}>{item.a}</Text>}
+      {open && <Text style={styles.faqAnswer}>{t(item.a)}</Text>}
     </Pressable>
   );
 }
@@ -41,6 +43,7 @@ function FaqItem({ item }) {
  * présentation initiale de l'application (écran Onboarding).
  */
 export default function HelpDocModal({ visible, onClose, navigation }) {
+  const { t } = useTranslation();
   const [tiers, setTiers] = useState([]);
 
   useEffect(() => {
@@ -55,19 +58,19 @@ export default function HelpDocModal({ visible, onClose, navigation }) {
       <View style={styles.overlay}>
         <View style={styles.card}>
           <View style={styles.header}>
-            <Text style={styles.title}>Comment ça marche</Text>
+            <Text style={styles.title}>{t("help.howItWorks")}</Text>
             <Pressable onPress={onClose} hitSlop={10}>
               <Ionicons name="close" size={24} color={colors.inkSoft} />
             </Pressable>
           </View>
 
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 10 }}>
-            <Text style={styles.sectionLabel}>Délai de remboursement par montant</Text>
+            <Text style={styles.sectionLabel}>{t("help.delayByAmount")}</Text>
             {sortedTiers.length > 0 ? (
               <View style={styles.table}>
                 <View style={[styles.tableRow, styles.tableHeaderRow]}>
-                  <Text style={[styles.tableCell, styles.tableHeaderText, { flex: 1.3 }]}>À partir de</Text>
-                  <Text style={[styles.tableCell, styles.tableHeaderText]}>Délai</Text>
+                  <Text style={[styles.tableCell, styles.tableHeaderText, { flex: 1.3 }]}>{t("help.from")}</Text>
+                  <Text style={[styles.tableCell, styles.tableHeaderText]}>{t("help.delay")}</Text>
                 </View>
                 {sortedTiers.map((t, i) => (
                   <View key={t.id || i} style={[styles.tableRow, i % 2 === 1 && styles.tableRowAlt]}>
@@ -77,10 +80,10 @@ export default function HelpDocModal({ visible, onClose, navigation }) {
                 ))}
               </View>
             ) : (
-              <Text style={styles.faqAnswer}>Le tableau des délais n'est pas disponible pour le moment.</Text>
+              <Text style={styles.faqAnswer}>{t("help.noTable")}</Text>
             )}
 
-            <Text style={[styles.sectionLabel, { marginTop: 22 }]}>Questions fréquentes</Text>
+            <Text style={[styles.sectionLabel, { marginTop: 22 }]}>{t("aide.faqTitle")}</Text>
             <View style={styles.faqCard}>
               {FAQ.map((item, i) => (
                 <View key={item.q}>
@@ -99,7 +102,7 @@ export default function HelpDocModal({ visible, onClose, navigation }) {
                 }}
               >
                 <Ionicons name="play-circle-outline" size={20} color={colors.gold} />
-                <Text style={styles.linkText}>Revoir la présentation de l'application</Text>
+                <Text style={styles.linkText}>{t("aide.replayIntro")}</Text>
               </Pressable>
             )}
           </ScrollView>

@@ -1,22 +1,36 @@
-import React, { useCallback, useState } from "react";
+import i18n from "../i18n";
+import { useTranslation } from "react-i18next";
+import React, { useCallback, useEffect, useState } from "react";
 import { View, Text, FlatList, StyleSheet, RefreshControl, TouchableOpacity } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import { api, apiErrorMessage } from "../api/client";
 import { Card, ScreenTitle, PrimaryButton, EmptyState } from "../components/ui";
 import { colors } from "../theme";
 
+// Texte d'une notification dans la langue de l'app (repli : texte stocké)
+function notifText(item) {
+  const key = `notif.${item.type}`;
+  if (!i18n.exists(key)) return item.message;
+  const params = {};
+  for (const [k, v] of Object.entries(item.params || {})) {
+    params[k] = /date$/i.test(k) && v ? new Date(v).toLocaleDateString(i18n.language) : v;
+  }
+  return i18n.t(key, { ...params, defaultValue: item.message });
+}
+
 function timeAgo(dateStr) {
   const diffMs = Date.now() - new Date(dateStr).getTime();
   const mins = Math.floor(diffMs / 60000);
-  if (mins < 1) return "à l'instant";
-  if (mins < 60) return `il y a ${mins} min`;
+  if (mins < 1) return i18n.t("notifications.justNow");
+  if (mins < 60) return i18n.t("notifications.minAgo", { n: mins });
   const hours = Math.floor(mins / 60);
-  if (hours < 24) return `il y a ${hours} h`;
+  if (hours < 24) return i18n.t("notifications.hoursAgo", { n: hours });
   const days = Math.floor(hours / 24);
-  return `il y a ${days} j`;
+  return i18n.t("notifications.daysAgo", { n: days });
 }
 
 export default function NotificationsScreen() {
+  const { t } = useTranslation();
   const [items, setItems] = useState([]);
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
@@ -32,6 +46,12 @@ export default function NotificationsScreen() {
   }, []);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  // Temps réel : liste rafraîchie toutes les 15 secondes tant que l'écran est ouvert.
+  useEffect(() => {
+    const id = setInterval(load, 15000);
+    return () => clearInterval(id);
+  }, [load]);
 
   async function onRefresh() {
     setRefreshing(true);
@@ -60,9 +80,9 @@ export default function NotificationsScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.paper, paddingTop: 60 }}>
       <View style={{ paddingHorizontal: 20 }}>
-        <ScreenTitle subtitle="Validations, remboursements, retraits...">Notifications</ScreenTitle>
+        <ScreenTitle subtitle={t("notifications.subtitle")}>{t("notifications.title")}</ScreenTitle>
         {!!error && <Card><Text style={{ color: colors.danger }}>{error}</Text></Card>}
-        <PrimaryButton title="Tout marquer comme lu" variant="outline" onPress={markAllRead} style={{ marginBottom: 14 }} />
+        <PrimaryButton title={t("notifications.markAllRead")} variant="outline" onPress={markAllRead} style={{ marginBottom: 14 }} />
       </View>
 
       <FlatList
@@ -70,13 +90,13 @@ export default function NotificationsScreen() {
         keyExtractor={(item) => item.id}
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.gold} />}
-        ListEmptyComponent={<EmptyState text="Aucune notification pour le moment." />}
+        ListEmptyComponent={<EmptyState text={t("notifications.empty")} />}
         renderItem={({ item }) => (
           <TouchableOpacity disabled={item.read} onPress={() => markRead(item.id)} activeOpacity={0.7}>
             <Card style={!item.read ? styles.unreadCard : undefined}>
               <View style={{ flexDirection: "row", alignItems: "flex-start" }}>
                 {!item.read && <View style={styles.dot} />}
-                <Text style={[styles.message, item.read && { opacity: 0.6 }]}>{item.message}</Text>
+                <Text style={[styles.message, item.read && { opacity: 0.6 }]}>{notifText(item)}</Text>
               </View>
               <Text style={styles.time}>{timeAgo(item.sentAt)}</Text>
             </Card>

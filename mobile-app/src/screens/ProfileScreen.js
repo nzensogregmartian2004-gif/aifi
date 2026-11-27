@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useCallback, useState } from "react";
 import { View, Text, TextInput, StyleSheet, Alert, ScrollView, Pressable } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
@@ -5,10 +6,12 @@ import { Ionicons } from "@expo/vector-icons";
 import { api, apiErrorMessage } from "../api/client";
 import { Card, ScreenTitle, PrimaryButton, HelpButton } from "../components/ui";
 import HelpDocModal from "../components/HelpDocModal";
+import LanguagePicker from "../components/LanguagePicker";
 import { colors } from "../theme";
 import { useAuth } from "../context/AuthContext";
 
 export default function ProfileScreen({ navigation }) {
+  const { t, i18n } = useTranslation();
   const { logout, isAdmin } = useAuth();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -29,12 +32,12 @@ export default function ProfileScreen({ navigation }) {
 
   async function submit() {
     setError("");
-    if (newPassword.length < 6) {
-      setError("Le nouveau mot de passe doit contenir au moins 6 caractères.");
+    if (newPassword.length < 8) {
+      setError(t("profile.errShort"));
       return;
     }
     if (newPassword !== confirm) {
-      setError("La confirmation ne correspond pas au nouveau mot de passe.");
+      setError(t("profile.errMismatch"));
       return;
     }
     setLoading(true);
@@ -43,7 +46,7 @@ export default function ProfileScreen({ navigation }) {
       setCurrentPassword("");
       setNewPassword("");
       setConfirm("");
-      Alert.alert("Mot de passe modifié", "Ton mot de passe a bien été mis à jour.");
+      Alert.alert(t("profile.okTitle"), t("profile.okBody"));
     } catch (err) {
       setError(apiErrorMessage(err));
     } finally {
@@ -56,9 +59,25 @@ export default function ProfileScreen({ navigation }) {
       style={{ flex: 1, backgroundColor: colors.paper }}
       contentContainerStyle={{ padding: 20, paddingTop: 60, paddingBottom: 40 }}
     >
-      <ScreenTitle subtitle="Sécurité de ton compte" right={<HelpButton onPress={() => setHelpVisible(true)} />}>
+      <ScreenTitle subtitle={t("profile.securityTitle")} right={<HelpButton onPress={() => setHelpVisible(true)} />}>
         Mon profil
       </ScreenTitle>
+
+      {!isAdmin && <LanguagePicker />}
+
+      <Pressable onPress={() => navigation.navigate("NotificationSettings")} style={styles.verifyRow}>
+        <Ionicons name="notifications-outline" size={20} color={colors.ink} />
+        <Text style={styles.verifyText}>{t("notificationSettings.openSettings")}</Text>
+        <Ionicons name="chevron-forward" size={18} color={colors.inkSoft} />
+      </Pressable>
+
+      {!isAdmin && (
+        <Pressable onPress={() => navigation.navigate("Verification")} style={styles.verifyRow}>
+          <Ionicons name="id-card-outline" size={20} color={colors.ink} />
+          <Text style={styles.verifyText}>{t("profile.verification")}</Text>
+          <Ionicons name="chevron-forward" size={18} color={colors.inkSoft} />
+        </Pressable>
+      )}
 
       {!isAdmin && (
         <Pressable onPress={() => navigation.navigate("Premium")}>
@@ -68,14 +87,14 @@ export default function ProfileScreen({ navigation }) {
             </View>
             <View style={{ flex: 1, marginLeft: 12 }}>
               <Text style={[styles.premiumTitle, premium?.isPremium && { color: "#fff" }]}>
-                {premium?.isPremium ? "AIFI+ actif" : "Passer AIFI+"}
+                {premium?.isPremium ? t("profile.activePlus") : t("profile.becomePlus")}
               </Text>
               <Text style={[styles.premiumSubtitle, premium?.isPremium && { color: "rgba(255,255,255,0.9)" }]}>
                 {premium?.isPremium
                   ? premium.premiumExpiresAt
-                    ? `Valable jusqu'au ${new Date(premium.premiumExpiresAt).toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" })}`
-                    : "Accès à vie"
-                  : "Frais réduits, plafond majoré, priorité VIP"}
+                    ? t("profile.validUntil", { date: new Date(premium.premiumExpiresAt).toLocaleDateString(i18n.language, { day: "2-digit", month: "short", year: "numeric" }) })
+                    : t("profile.lifetime")
+                  : t("profile.plusPerks")}
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={premium?.isPremium ? "#fff" : colors.premium} />
@@ -85,12 +104,12 @@ export default function ProfileScreen({ navigation }) {
 
       {isAdmin && (
         <Card>
-          <Text style={styles.cardTitle}>Paramètres</Text>
+          <Text style={styles.cardTitle}>{t("profile.admin.settings")}</Text>
           <Text style={styles.sectionText}>
-            Grille de plafonds, taux, durées de remboursement, bonus de parrainage...
+            {t("profile.admin.settingsText")}
           </Text>
           <PrimaryButton
-            title="Ouvrir les paramètres"
+            title={t("profile.admin.openSettings")}
             variant="outline"
             onPress={() => navigation.navigate("AdminSettings")}
             style={{ marginTop: 12 }}
@@ -100,12 +119,12 @@ export default function ProfileScreen({ navigation }) {
 
       {isAdmin && (
         <Card>
-          <Text style={styles.cardTitle}>Analytique</Text>
+          <Text style={styles.cardTitle}>{t("profile.admin.analytics")}</Text>
           <Text style={styles.sectionText}>
-            Croissance des clients, volumes décaissés/remboursés et indicateurs de risque.
+            {t("profile.admin.analyticsText")}
           </Text>
           <PrimaryButton
-            title="Voir les statistiques"
+            title={t("profile.admin.viewStats")}
             variant="outline"
             onPress={() => navigation.navigate("AdminAnalytics")}
             style={{ marginTop: 12 }}
@@ -115,12 +134,12 @@ export default function ProfileScreen({ navigation }) {
 
       {isAdmin && (
         <Card>
-          <Text style={styles.cardTitle}>Administrateurs</Text>
+          <Text style={styles.cardTitle}>{t("profile.admin.admins")}</Text>
           <Text style={styles.sectionText}>
-            Crée un accès direct côté administration pour une autre personne de confiance.
+            {t("profile.admin.adminsText")}
           </Text>
           <PrimaryButton
-            title="Gérer les administrateurs"
+            title={t("profile.admin.manageAdmins")}
             variant="outline"
             onPress={() => navigation.navigate("AdminManageAdmins")}
             style={{ marginTop: 12 }}
@@ -129,11 +148,11 @@ export default function ProfileScreen({ navigation }) {
       )}
 
       <Card>
-        <Text style={styles.cardTitle}>Changer mon mot de passe</Text>
+        <Text style={styles.cardTitle}>{t("profile.changePassword")}</Text>
 
         {!!error && <Text style={{ color: colors.danger, marginBottom: 10 }}>{error}</Text>}
 
-        <Text style={styles.label}>Mot de passe actuel</Text>
+        <Text style={styles.label}>{t("profile.currentPassword")}</Text>
         <TextInput
           style={styles.input}
           value={currentPassword}
@@ -143,17 +162,17 @@ export default function ProfileScreen({ navigation }) {
           placeholderTextColor={colors.inkSoft}
         />
 
-        <Text style={styles.label}>Nouveau mot de passe</Text>
+        <Text style={styles.label}>{t("profile.newPassword")}</Text>
         <TextInput
           style={styles.input}
           value={newPassword}
           onChangeText={setNewPassword}
           secureTextEntry
-          placeholder="Au moins 6 caractères"
+          placeholder={t("profile.atLeast8")}
           placeholderTextColor={colors.inkSoft}
         />
 
-        <Text style={styles.label}>Confirmer le nouveau mot de passe</Text>
+        <Text style={styles.label}>{t("profile.confirmPassword")}</Text>
         <TextInput
           style={styles.input}
           value={confirm}
@@ -163,15 +182,13 @@ export default function ProfileScreen({ navigation }) {
           placeholderTextColor={colors.inkSoft}
         />
 
-        <PrimaryButton title="Mettre à jour" onPress={submit} loading={loading} style={{ marginTop: 16 }} />
+        <PrimaryButton title={t("profile.update")} onPress={submit} loading={loading} style={{ marginTop: 16 }} />
       </Card>
 
       <Text style={styles.hint}>
-        Mot de passe oublié ? Contacte l'administrateur : il peut réinitialiser ton mot de passe et t'en communiquer
-        un nouveau directement.
-      </Text>
+        {t("profile.forgotPassword")}</Text>
 
-      <PrimaryButton title="Se déconnecter" onPress={logout} variant="outline" style={{ marginTop: 24 }} />
+      <PrimaryButton title={t("profile.logout")} onPress={logout} variant="outline" style={{ marginTop: 24 }} />
 
       <HelpDocModal visible={helpVisible} onClose={() => setHelpVisible(false)} navigation={navigation} />
     </ScrollView>
@@ -196,5 +213,7 @@ const styles = StyleSheet.create({
     alignItems: "center", justifyContent: "center",
   },
   premiumTitle: { fontSize: 14.5, fontWeight: "800", color: colors.premiumInk },
+  verifyRow: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.line, padding: 16, marginBottom: 12 },
+  verifyText: { flex: 1, fontSize: 14, fontWeight: "700", color: colors.ink },
   premiumSubtitle: { fontSize: 12, color: colors.premiumInk, marginTop: 2 },
 });

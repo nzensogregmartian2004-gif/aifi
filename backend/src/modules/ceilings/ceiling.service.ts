@@ -1,3 +1,4 @@
+import { isPremiumActive } from "../finance/trust";
 import { prisma } from "../../db/client";
 import { effectivePoints, tierCeilingFor } from "../finance/rules";
 
@@ -14,10 +15,10 @@ export async function computeCeiling(points: number, isPremium = false, db: any 
  * changement de palier ou de règle, sinon les clients existants gardent l'ancien plafond.
  */
 export async function recomputeAllCeilings(): Promise<number> {
-  const users = await prisma.user.findMany({ select: { id: true, points: true, isPremium: true, ceiling: true } });
+  const users = await prisma.user.findMany({ select: { id: true, points: true, isPremium: true, premiumExpiresAt: true, ceiling: true } });
   let changed = 0;
   for (const u of users) {
-    const ceiling = await computeCeiling(u.points, u.isPremium);
+    const ceiling = await computeCeiling(u.points, isPremiumActive(u, new Date()));
     if (ceiling !== u.ceiling) {
       await prisma.user.update({ where: { id: u.id }, data: { ceiling } });
       changed++;

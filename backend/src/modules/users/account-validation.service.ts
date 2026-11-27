@@ -1,3 +1,4 @@
+import { TRUST_POINTS_FLOOR } from "../finance/trust";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../../db/client";
 import { AppError } from "../../errors";
@@ -22,7 +23,9 @@ export async function validateAccount(userId: string, adminId: string, db: any =
       adminId, action: "user_validate", entityType: "User", entityId: user.id,
       before: { status: "PENDING" }, after: { status: "ACTIVE" },
     }, tx);
-    await addPoints(user.id, 10, "validation_compte", tx);
+    // Dès la validation, le compte est au plancher (10 points) : on complète jusqu'à 10.
+    const toFloor = Math.max(0, TRUST_POINTS_FLOOR - user.points);
+    if (toFloor > 0) await addPoints(user.id, toFloor, "validation_compte", tx);
 
     let referral: { id: string; name: string; bonus: number; points: number } | null = null;
     if (user.referredById) {

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useRef, useState } from "react";
 import { View, Text, FlatList, StyleSheet, Dimensions, Pressable, Image } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -12,42 +13,44 @@ const { width } = Dimensions.get("window");
 const SECTIONS = [
   {
     image: require("../../assets/onboarding/onb_1_bienvenue.png"),
-    title: "Bienvenue sur AIFI",
-    text: "Ton cercle d'entraide, entre personnes de confiance.",
+    title: "onboarding.s1.title",
+    text: "onboarding.s1.text",
   },
   {
     image: require("../../assets/onboarding/onb_2_confiance.png"),
-    title: "Gagne en confiance",
-    text: "Chaque bon comportement te rapporte des points et fait grandir ton plafond.",
+    title: "onboarding.s2.title",
+    text: "onboarding.s2.text",
   },
   {
     image: require("../../assets/onboarding/onb_3_avance.png"),
-    title: "Demande en un instant",
-    text: "Choisis un montant, ta demande part directement à l'administrateur.",
+    title: "onboarding.s3.title",
+    text: "onboarding.s3.text",
   },
   {
     image: require("../../assets/onboarding/onb_4_rembourser.png"),
-    title: "Remboursement automatique",
-    text: "Par Mobile Money ou carte, en un clic, directement depuis AIFI.",
+    title: "onboarding.s4.title",
+    text: "onboarding.s4.text",
   },
   {
     image: require("../../assets/onboarding/onb_5_parrainage.png"),
-    title: "Parraine, gagne plus",
-    text: "Partage ton code, touche un bonus et une commission sur ses remboursements.",
+    title: "onboarding.s5.title",
+    text: "onboarding.s5.text",
   },
 ];
 
 function Slide({ item }) {
+  const { t } = useTranslation();
   return (
     <View style={styles.slide}>
       <Image source={item.image} style={styles.image} resizeMode="contain" />
-      <Text style={styles.slideTitle}>{item.title}</Text>
-      <Text style={styles.slideText}>{item.text}</Text>
+      <Text style={styles.slideTitle}>{t(item.title)}</Text>
+      <Text style={styles.slideText}>{t(item.text)}</Text>
     </View>
   );
 }
 
 export default function OnboardingScreen({ navigation }) {
+  const { t } = useTranslation();
   const { isAuthenticated } = useAuth();
   const [index, setIndex] = useState(0);
   const listRef = useRef(null);
@@ -97,11 +100,11 @@ export default function OnboardingScreen({ navigation }) {
           besoin d'attendre la dernière slide pour pouvoir agir. */}
       <View style={styles.footer}>
         {isAuthenticated ? (
-          <PrimaryButton title="Retour" onPress={() => navigation.goBack()} />
+          <PrimaryButton title={t("onboarding.back")} onPress={() => navigation.goBack()} />
         ) : (
           <>
-            <PrimaryButton title="Ouvrir un compte" onPress={() => finish("Register")} />
-            <PrimaryButton title="Me connecter" variant="outline" onPress={() => finish("Login")} style={{ marginTop: 10 }} />
+            <PrimaryButton title={t("onboarding.signup")} onPress={() => finish("Register")} />
+            <PrimaryButton title={t("onboarding.login")} variant="outline" onPress={() => finish("Login")} style={{ marginTop: 10 }} />
           </>
         )}
       </View>

@@ -1,3 +1,4 @@
+import { isPremiumActive } from "../finance/trust";
 import { AppError } from "../../errors";
 import { withSerializationRetry } from "../../db/retry";
 import { availableCeiling, assertDueChoice, flexibleAmountDue, dueDateChoiceRange } from "../finance/rules";
@@ -54,7 +55,8 @@ async function computeRequestTerms(userId: string, amount: number, requestedDura
   const { tierAmount, durationDays: gridDurationDays } = await computeDurationForAmount(amount);
   // Le taux ET la durée sont figés à la date de la demande : les modifier plus
   // tard dans les paramètres n'affecte jamais une demande déjà créée.
-  const feePercent = requester.isPremium ? settings.premiumServiceFeePercent : settings.serviceFeePercent;
+  const premiumActive = isPremiumActive(requester, new Date());
+  const feePercent = premiumActive ? settings.premiumServiceFeePercent : settings.serviceFeePercent;
   const gridAmountDue = Math.round(amount * (1 + feePercent / 100));
   const interestAmount = gridAmountDue - amount;
 
@@ -69,7 +71,7 @@ async function computeRequestTerms(userId: string, amount: number, requestedDura
 
   const amountDue = flexibleAmountDue(amount, gridAmountDue, gridDurationDays, chosenDurationDays);
   const dueDate = new Date(Date.now() + chosenDurationDays * 24 * 60 * 60 * 1000);
-  const graceDays = requester.isPremium ? settings.premiumGraceDays : settings.standardGraceDays;
+  const graceDays = premiumActive ? settings.premiumGraceDays : settings.standardGraceDays;
 
   return {
     requester,

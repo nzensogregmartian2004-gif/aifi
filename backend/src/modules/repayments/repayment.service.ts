@@ -1,4 +1,5 @@
 import { AMOUNT_EPSILON, isSettled } from "../finance/rules";
+import { isPremiumActive } from "../finance/trust";
 import { withSerializationRetry } from "../../db/retry";
 import { AppError } from "../../errors";
 import { assertOwnUpload } from "../uploads/upload-ownership";
@@ -51,7 +52,7 @@ export async function recordRepayment(aidRequestId: string, amount: number, admi
       // Commission sur remboursement des filleuls = avantage réservé à AIFI+.
       // Le bonus de parrainage initial (à l'inscription du filleul) reste,
       // lui, ouvert à tout le monde — seule cette commission récurrente est premium.
-      if (sponsor.isPremium) {
+      if (isPremiumActive(sponsor)) {
         const settings = await tx.appSettings.findUniqueOrThrow({ where: { id: "singleton" } });
         const commission = Math.floor((amount * settings.commissionPercent) / 100);
         if (commission > 0) {

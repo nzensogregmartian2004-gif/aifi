@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useState } from "react";
 import { View, Text, StyleSheet, ScrollView, Pressable } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -6,54 +7,56 @@ import { ONBOARDING_SEEN_KEY } from "./OnboardingScreen";
 
 const FAQ = [
   {
-    q: "Comment fonctionne AIFI ?",
-    a: "AIFI est ton cercle d'entraide. Chaque bon comportement te rapporte des points, qui font grandir ton plafond d'aide. Tu peux demander une aide, la rembourser directement par Mobile Money ou carte, et parrainer d'autres personnes pour gagner des bonus.",
+    q: "faqAide.1.q",
+    a: "faqAide.1.a",
   },
   {
-    q: "Combien de temps ai-je pour rembourser ?",
-    a: "Le délai dépend du montant demandé — il est indiqué clairement avant que tu ne confirmes ta demande, avec la date limite exacte.",
+    q: "faqAide.2.q",
+    a: "faqAide.2.a",
   },
   {
-    q: "Que se passe-t-il si je suis en retard ?",
-    a: "Un rappel est envoyé avant l'échéance. En cas de retard, une pénalité de points peut être appliquée à ton compte.",
+    q: "faqAide.3.q",
+    a: "faqAide.3.a",
   },
   {
-    q: "Comment mon compte est-il validé ?",
-    a: "Un administrateur vérifie ta pièce d'identité et ton selfie envoyés dans la messagerie juste après ton inscription. Tu reçois une notification une fois validé.",
+    q: "faqAide.4.q",
+    a: "faqAide.4.a",
   },
 ];
 
 function FaqItem({ item }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   return (
     <Pressable style={styles.faqItem} onPress={() => setOpen((v) => !v)}>
       <View style={styles.faqHeader}>
-        <Text style={styles.faqQuestion}>{item.q}</Text>
+        <Text style={styles.faqQuestion}>{t(item.q)}</Text>
         <Ionicons name={open ? "chevron-up" : "chevron-down"} size={18} color={colors.inkSoft} />
       </View>
-      {open && <Text style={styles.faqAnswer}>{item.a}</Text>}
+      {open && <Text style={styles.faqAnswer}>{t(item.a)}</Text>}
     </Pressable>
   );
 }
 
 export default function AideScreen({ navigation }) {
+  const { t } = useTranslation();
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.paper }} contentContainerStyle={{ padding: 20, paddingTop: 60, paddingBottom: 40 }}>
       <Text style={styles.title}>Aide</Text>
-      <Text style={styles.subtitle}>Questions, justificatifs, une question à poser ? Tout est ici.</Text>
+      <Text style={styles.subtitle}>{t("aide.subtitle")}</Text>
 
       <Pressable style={styles.mainCard} onPress={() => navigation.navigate("AideMessages")}>
         <View style={styles.mainCardIcon}>
           <Ionicons name="chatbubbles" size={22} color={colors.white} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.mainCardTitle}>Discuter avec l'administrateur</Text>
-          <Text style={styles.mainCardText}>Justificatifs, questions, suivi de ton dossier</Text>
+          <Text style={styles.mainCardTitle}>{t("aide.chatTitle")}</Text>
+          <Text style={styles.mainCardText}>{t("aide.chatText")}</Text>
         </View>
         <Ionicons name="chevron-forward" size={20} color={colors.inkSoft} />
       </Pressable>
 
-      <Text style={styles.sectionLabel}>Questions fréquentes</Text>
+      <Text style={styles.sectionLabel}>{t("aide.faqTitle")}</Text>
       <View style={styles.faqCard}>
         {FAQ.map((item, i) => (
           <View key={item.q}>
@@ -68,7 +71,7 @@ export default function AideScreen({ navigation }) {
         onPress={() => navigation.navigate("Onboarding")}
       >
         <Ionicons name="play-circle-outline" size={20} color={colors.gold} />
-        <Text style={styles.linkText}>Revoir la présentation de l'application</Text>
+        <Text style={styles.linkText}>{t("aide.replayIntro")}</Text>
       </Pressable>
     </ScrollView>
   );

@@ -2,17 +2,69 @@ import React, { useCallback, useState } from "react";
 import { View, Text, ScrollView, TextInput, StyleSheet, Alert } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import { Ionicons } from "@expo/vector-icons";
+import * as Clipboard from "expo-clipboard";
+import { useTranslation } from "react-i18next";
 import { api, apiErrorMessage } from "../../api/client";
 import { Card, ScreenTitle, Badge, Seal, PrimaryButton, SectionLabel } from "../../components/ui";
+import AdminBonusCard from "../../components/AdminBonusCard";
+import AdminRiskCard from "../../components/AdminRiskCard";
+import AdminPresenceCard from "../../components/AdminPresenceCard";
 import { colors, money } from "../../theme";
+import { useAuth } from "../../context/AuthContext";
+
+// Mot de passe lisible à l'oral (8 caractères, sans caractères ambigus).
+function generateClientPassword() {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let out = "";
+  for (let i = 0; i < 8; i++) out += chars[Math.floor(Math.random() * chars.length)];
+  return out;
+}
 
 export default function AdminUserDetailScreen({ route, navigation }) {
+  const { user: me } = useAuth();
+  const isSuper = !!me?.isSuperAdmin;
+  const [editPhone, setEditPhone] = useState("");
+  const { t } = useTranslation();
   const { userId } = route.params;
   const [user, setUser] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [editPoints, setEditPoints] = useState("");
   const [editCeiling, setEditCeiling] = useState("");
+
+  // Réinitialisation du mot de passe du client : un nouveau mot de passe est généré, affiché
+  // une seule fois à l'administrateur, qui le communique au client.
+  function resetClientPassword() {
+    const newPassword = generateClientPassword();
+    Alert.alert(t("admins.resetTitle", { name: user.name }), t("admins.resetBody"), [
+      { text: t("common.cancel", "Annuler"), style: "cancel" },
+      {
+        text: t("admins.actionReset"),
+        onPress: async () => {
+          setBusy(true);
+          try {
+            await api.post(`/admin/users/${userId}/reset-password`, { newPassword });
+            Alert.alert(
+              t("admins.resetDoneTitle"),
+              t("admins.resetDoneBody", { name: user.name, phone: user.phone, password: newPassword }),
+              [
+                {
+                  text: t("admins.copy"),
+                  onPress: () =>
+                    Clipboard.setStringAsync(`${t("admins.phone")} : ${user.phone}\n${t("admins.password")} : ${newPassword}`),
+                },
+                { text: "OK" },
+              ]
+            );
+          } catch (err) {
+            Alert.alert(t("admins.errorTitle"), apiErrorMessage(err));
+          } finally {
+            setBusy(false);
+          }
+        },
+      },
+    ]);
+  }
 
   const load = useCallback(async () => {
     try {
@@ -67,28 +119,47 @@ export default function AdminUserDetailScreen({ route, navigation }) {
     finally { setBusy(false); }
   }
 
+  async function savePhone() {
+    if (!editPhone.trim()) return;
+    setBusy(true);
+    try {
+      await api.patch(`/admin/users/${userId}`, { phone: editPhone.trim() });
+      setEditPhone("");
+      await load();
+      Alert.alert(t("admin.userDetail.phoneSaved"));
+    } catch (err) { setError(apiErrorMessage(err)); }
+    finally { setBusy(false); }
+  }
+
   function openChat() {
     navigation.navigate("AdminChat", { clientId: userId, name: user.name });
   }
 
+  // AIFI+ est mensuel : 30 jours, plus aucune option trimestrielle.
+  const PREMIUM_DURATIONS = [30];
+
   function confirmTogglePremium() {
-    const next = !user.isPremium;
-    Alert.alert(
-      next ? "Accorder AIFI+" : "Retirer AIFI+",
-      next
-        ? "Ce client aura un accès AIFI+ à vie, sans passer par le paiement. Cette action est enregistrée dans l'historique."
-        : "Ce client perdra immédiatement ses avantages AIFI+.",
-      [
-        { text: "Annuler", style: "cancel" },
-        { text: "Confirmer", onPress: togglePremium },
-      ]
-    );
+    if (user.isPremium) {
+      Alert.alert(t("admin.premium.removeTitle"), t("admin.premium.removeText"), [
+        { text: t("admin.premium.cancel"), style: "cancel" },
+        { text: t("admin.premium.confirm"), onPress: () => togglePremium() },
+      ]);
+      return;
+    }
+    Alert.alert(t("admin.premium.grantTitle"), t("admin.premium.grantText"), [
+      ...PREMIUM_DURATIONS.map((days) => ({
+        text: t("admin.premium.days", { days }),
+        onPress: () => togglePremium(days),
+      })),
+      { text: t("admin.premium.cancel"), style: "cancel" },
+    ]);
   }
 
-  async function togglePremium() {
+  async function togglePremium(days) {
     setBusy(true);
     try {
-      await api.post(`/admin/users/${userId}/premium`, { isPremium: !user.isPremium });
+      const body = user.isPremium ? { isPremium: false } : { isPremium: true, durationDays: days };
+      await api.post(`/admin/users/${userId}/premium`, body);
       await load();
     } catch (err) { setError(apiErrorMessage(err)); }
     finally { setBusy(false); }
@@ -136,6 +207,7 @@ export default function AdminUserDetailScreen({ route, navigation }) {
           />
         )}
         <PrimaryButton title="Message" variant="outline" onPress={openChat} style={{ flex: 1 }} />
+        <PrimaryButton title={t("admins.actionReset")} variant="outline" onPress={resetClientPassword} loading={busy} style={{ flex: 1 }} />
       </View>
 
       <Card style={[styles.premiumCard, user.isPremium && { backgroundColor: colors.premiumSoft }]}>
@@ -146,12 +218,12 @@ export default function AdminUserDetailScreen({ route, navigation }) {
         <Text style={styles.premiumCardText}>
           {user.isPremium
             ? user.premiumExpiresAt
-              ? `Abonnement payé, actif jusqu'au ${new Date(user.premiumExpiresAt).toLocaleDateString("fr-FR", { day: "2-digit", month: "long", year: "numeric" })}.`
-              : "Accès à vie, accordé manuellement par un administrateur."
+              ? `Abonnement mensuel, actif jusqu'au ${new Date(user.premiumExpiresAt).toLocaleDateString("fr-FR", { day: "2-digit", month: "long", year: "numeric" })}.`
+              : "Abonnement actif, échéance à définir (30 jours à l'activation)."
             : "Ce client n'est pas membre AIFI+."}
         </Text>
         <PrimaryButton
-          title={user.isPremium ? "Retirer l'accès AIFI+" : "Accorder AIFI+ à vie"}
+          title={user.isPremium ? t("admin.premium.removeButton") : t("admin.premium.grantButton")}
           variant={user.isPremium ? "outline" : undefined}
           onPress={confirmTogglePremium}
           loading={busy}
@@ -163,8 +235,9 @@ export default function AdminUserDetailScreen({ route, navigation }) {
         <SectionLabel>Plafond</SectionLabel>
         <Text style={{ fontSize: 13.5 }}>Autorisé : {money(user.ceiling)} FCFA</Text>
         <Text style={{ fontSize: 13.5 }}>Utilisé : {money(usedCeiling)} FCFA</Text>
-        <Text style={{ fontSize: 13.5, fontWeight: "700" }}>Disponible : {money(user.ceiling - usedCeiling)} FCFA</Text>
+        <Text style={{ fontSize: 13.5, fontWeight: "700" }}>Disponible : {money(Math.max(0, user.ceiling - usedCeiling))} FCFA</Text>
 
+        {isSuper && (<>
         <View style={{ marginTop: 14 }}>
           <SectionLabel>Modifier points / plafond</SectionLabel>
         </View>
@@ -173,6 +246,14 @@ export default function AdminUserDetailScreen({ route, navigation }) {
           <TextInput style={[styles.input, { flex: 1 }]} value={editCeiling} onChangeText={setEditCeiling} keyboardType="numeric" placeholder="Plafond" />
         </View>
         <PrimaryButton title="Enregistrer" onPress={confirmSaveInfo} loading={busy} style={{ marginTop: 10 }} />
+        <View style={{ marginTop: 18 }}>
+          <SectionLabel>{t("admin.userDetail.phoneTitle")}</SectionLabel>
+          <Text style={{ fontSize: 12.5, color: colors.inkSoft, marginTop: 4 }}>{t("admin.userDetail.phoneHint")}</Text>
+        </View>
+        <TextInput style={[styles.input, { marginTop: 8 }]} value={editPhone} onChangeText={setEditPhone} keyboardType="phone-pad" placeholder={user.phone} />
+        <PrimaryButton title={t("admin.userDetail.phoneSave")} onPress={savePhone} loading={busy} style={{ marginTop: 10 }} />
+        </>)}
+        {!isSuper && <Text style={{ marginTop: 14, color: colors.inkSoft }}>{t("admin.userDetail.superOnly")}</Text>}
       </Card>
 
       <Card>
@@ -214,6 +295,9 @@ export default function AdminUserDetailScreen({ route, navigation }) {
       )}
 
       {!!error && <Text style={{ color: colors.danger }}>{error}</Text>}
+      <AdminPresenceCard lastSeenAt={user.lastSeenAt} />
+      <AdminRiskCard userId={userId} />
+      <AdminBonusCard userId={userId} onDone={load} />
     </ScrollView>
   );
 }

@@ -1,10 +1,12 @@
-import React, { useCallback, useState } from "react";
+import { useTranslation } from "react-i18next";
+import React, { useCallback, useEffect, useState } from "react";
 import { View, Text, TextInput, StyleSheet, Alert, ScrollView, KeyboardAvoidingView, Platform, TouchableOpacity, Image, Pressable } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import { Ionicons } from "@expo/vector-icons";
 import { api, apiErrorMessage } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { Card, PrimaryButton } from "../components/ui";
+import { OperatorLogos } from "../components/OperatorLogos";
 import { colors, money, fonts } from "../theme";
 
 const OPERATORS = [
@@ -13,6 +15,7 @@ const OPERATORS = [
 ];
 
 export default function NewAidRequestScreen({ navigation }) {
+  const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const [available, setAvailable] = useState(null);
   const [feePercent, setFeePercent] = useState(null);
@@ -24,6 +27,11 @@ export default function NewAidRequestScreen({ navigation }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [unread, setUnread] = useState(0);
+  // Date de remboursement choisie (étape de confiance requise). Vide = durée de la grille.
+  const [customDays, setCustomDays] = useState("");
+  // Devis calculé par le serveur : mêmes montants que ceux enregistrés à la confirmation.
+  const [quote, setQuote] = useState(null);
+  const [quoteError, setQuoteError] = useState("");
 
   // Toujours relu à l'ouverture de l'écran — si l'admin change le taux ou la
   // grille des paliers dans Paramètres, le client voit la nouvelle valeur
@@ -56,17 +64,60 @@ export default function NewAidRequestScreen({ navigation }) {
       ? new Date(Date.now() + matchedTier.durationDays * 24 * 60 * 60 * 1000)
       : null;
 
+  const daysNum = customDays.trim() ? Number(customDays) : null;
+
+  // Devis serveur, relu quand le montant ou la durée choisie change (court délai pour ne pas spammer l'API)
+  useEffect(() => {
+    if (!(amountNum > 0) || belowMinimum) {
+      setQuote(null);
+      setQuoteError("");
+      return undefined;
+    }
+    // Un devis n'est valable que pour la durée qu'il décrit : à chaque nouvelle saisie on repart d'un état propre
+    setQuoteError("");
+    let active = true;
+    const timer = setTimeout(() => {
+      const params = { amount: amountNum };
+      if (daysNum !== null) params.requestedDurationDays = daysNum;
+      api
+        .get("/client/aid-requests/quote", { params })
+        .then(({ data }) => {
+          if (active) {
+            setQuote(data);
+            setQuoteError("");
+          }
+        })
+        .catch((err) => {
+          if (active) setQuoteError(apiErrorMessage(err));
+        });
+    }, 400);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [amountNum, daysNum, belowMinimum]);
+
+  // Ce qui est affiché : le devis serveur si disponible, sinon le calcul local de la grille
+  const validQuote = quoteError ? null : quote;
+  const shownAmountDue = validQuote ? validQuote.amountDue : amountDue;
+  const shownDueDate = validQuote ? new Date(validQuote.dueDate) : dueDate;
+  const shownDays = validQuote ? validQuote.chosenDurationDays : matchedTier ? matchedTier.durationDays : null;
+
   async function submit() {
     setError("");
     if (!amount || amountNum <= 0) {
-      return setError("Indique un montant valide.");
+      return setError(t("newAid.invalidAmount"));
     }
     if (belowMinimum) {
-      return setError(`Le montant minimum pour une demande est de ${money(smallestTier.minAmount)} FCFA.`);
+      return setError(t("newAid.minAmountError", { amount: money(smallestTier.minAmount) }));
     }
     if (!receivingPhone.trim() || !receivingName.trim()) {
-      return setError("Le numéro et le nom du compte de réception sont obligatoires.");
+      return setError(t("newAid.missingAccount"));
     }
+    if (quoteError) {
+      return setError(quoteError);
+    }
+    const sendDays = quote && quote.canChooseDueDate && daysNum !== null ? daysNum : undefined;
     setLoading(true);
     try {
       await api.post("/client/aid-requests", {
@@ -74,11 +125,13 @@ export default function NewAidRequestScreen({ navigation }) {
         receivingOperator: operator,
         receivingPhone: receivingPhone.trim(),
         receivingName: receivingName.trim(),
+        ...(sendDays !== undefined ? { requestedDurationDays: sendDays } : {}),
       });
-      Alert.alert("Demande envoyée", "Ta demande a été transmise à l'administrateur.", [
+      Alert.alert(t("newAid.sentTitle"), t("newAid.sentBody"), [
         { text: "OK", onPress: () => navigation.navigate("AidRequestsList") },
       ]);
       setAmount("");
+      setCustomDays("");
     } catch (err) {
       setError(apiErrorMessage(err));
     } finally {
@@ -105,105 +158,148 @@ export default function NewAidRequestScreen({ navigation }) {
             </Pressable>
           </View>
           <View style={styles.heroTextBox}>
-            <Text style={styles.heroTitle}>Nouvelle demande d'aide</Text>
-            <Text style={styles.heroSubtitle}>Le montant demandé ne peut pas dépasser ton plafond disponible.</Text>
+            <Text style={styles.heroTitle}>{t("newAid.heroTitle")}</Text>
+            <Text style={styles.heroSubtitle}>{t("newAid.heroSubtitle")}</Text>
           </View>
         </View>
 
         <View style={{ paddingHorizontal: 20, paddingTop: 20 }}>
         {available !== null && (
           <Card>
-            <Text style={styles.label}>Plafond disponible</Text>
+            <Text style={styles.label}>{t("newAid.available")}</Text>
             <Text style={styles.available}>{money(available)} FCFA</Text>
           </Card>
         )}
 
         {!!error && <Card><Text style={{ color: colors.danger }}>{error}</Text></Card>}
 
-        <Text style={styles.label}>Montant demandé (FCFA)</Text>
+        <Text style={styles.label}>{t("newAid.amountLabel")}</Text>
         <TextInput
           style={styles.input}
           value={amount}
           onChangeText={setAmount}
           keyboardType="numeric"
-          placeholder="ex : 1300"
+          placeholder={t("newAid.amountPlaceholder")}
           placeholderTextColor={colors.inkSoft}
         />
         {belowMinimum && (
-          <Text style={styles.warnText}>Montant minimum : {money(smallestTier.minAmount)} FCFA</Text>
+          <Text style={styles.warnText}>{t("newAid.minAmountWarn", { amount: money(smallestTier.minAmount) })}</Text>
+        )}
+        {!!quoteError && !belowMinimum && <Text style={styles.warnText}>{quoteError}</Text>}
+
+        {quote && quote.canChooseDueDate && (
+          <>
+            <Text style={[styles.label, { marginTop: 18 }]}>
+              {t("newAid.customDaysLabel")}
+            </Text>
+            <TextInput
+              style={styles.input}
+              value={customDays}
+              onChangeText={setCustomDays}
+              keyboardType="number-pad"
+              placeholder={`${quote.gridDurationDays} (${t("newAid.customDaysGrid")})`}
+              placeholderTextColor={colors.inkSoft}
+            />
+            <Text style={styles.fieldHint}>
+              {t("newAid.customDaysHint", { points: quote.minPoints, min: quote.minDays, max: quote.maxDays })}
+            </Text>
+            <Text style={styles.fieldHint}>{t("newAid.shorterHint")}</Text>
+          </>
+        )}
+        {quote && !quote.canChooseDueDate && (
+          <Text style={styles.fieldHint}>
+            {t("newAid.customDaysLocked", { points: quote.minPoints })}
+          </Text>
         )}
 
         {/* Conditions affichées clairement AVANT que le client ne confirme */}
         <View style={styles.conditionsBox}>
-          <Text style={styles.conditionsTitle}>Conditions de cette aide</Text>
+          <Text style={styles.conditionsTitle}>{t("newAid.conditionsTitle")}</Text>
           <View style={styles.conditionRow}>
-            <Text style={styles.conditionLabel}>Tu reçois</Text>
+            <Text style={styles.conditionLabel}>{t("newAid.receive")}</Text>
             <Text style={styles.conditionValue}>{amountNum > 0 ? `${money(amountNum)} FCFA` : "—"}</Text>
           </View>
           {matchedTier && (
             <View style={styles.conditionRow}>
-              <Text style={styles.conditionLabel}>Palier appliqué</Text>
+              <Text style={styles.conditionLabel}>{t("newAid.tier")}</Text>
               <Text style={styles.conditionValue}>{money(matchedTier.minAmount)} FCFA</Text>
             </View>
           )}
           <View style={styles.conditionRow}>
-            <Text style={styles.conditionLabel}>Total à rembourser</Text>
+            <Text style={styles.conditionLabel}>{t("newAid.totalRepay")}</Text>
             <Text style={[styles.conditionValue, styles.conditionValueStrong]}>
-              {amountDue !== null ? `${money(amountDue)} FCFA` : "—"}
+              {shownAmountDue !== null ? `${money(shownAmountDue)} FCFA` : "—"}
             </Text>
           </View>
           <View style={styles.conditionRow}>
-            <Text style={styles.conditionLabel}>Délai de remboursement</Text>
-            <Text style={styles.conditionValue}>{matchedTier ? `${matchedTier.durationDays} jours` : "—"}</Text>
+            <Text style={styles.conditionLabel}>{t("newAid.delay")}</Text>
+            <Text style={styles.conditionValue}>{shownDays != null ? `${shownDays} jours` : "—"}</Text>
           </View>
           <View style={styles.conditionRow}>
-            <Text style={styles.conditionLabel}>Date limite</Text>
+            <Text style={styles.conditionLabel}>{t("newAid.deadline")}</Text>
             <Text style={styles.conditionValue}>
-              {dueDate ? dueDate.toLocaleDateString("fr-FR", { day: "2-digit", month: "long", year: "numeric" }) : "—"}
+              {shownDueDate
+                ? shownDueDate.toLocaleDateString("fr-FR", { day: "2-digit", month: "long", year: "numeric" })
+                : "—"}
             </Text>
           </View>
+          {validQuote && (
+            <>
+              <View style={styles.conditionRow}>
+                <Text style={styles.conditionLabel}>{t("newAid.graceLabel")}</Text>
+                <Text style={styles.conditionValue}>
+                  {t("newAid.graceValue", { days: validQuote.graceDays })}
+                </Text>
+              </View>
+              <View style={styles.conditionRow}>
+                <Text style={styles.conditionLabel}>{t("newAid.surchargeLabel")}</Text>
+                <Text style={styles.conditionValue}>
+                  {t("newAid.surchargeValue", { amount: money(validQuote.interestPerDay) })}
+                </Text>
+              </View>
+            </>
+          )}
           {feePercent != null && (
-            <Text style={styles.conditionsHint}>Frais de service inclus : {feePercent}%</Text>
+            <Text style={styles.conditionsHint}>{t("newAid.feesIncluded", { percent: feePercent })}</Text>
           )}
         </View>
 
         {/* Où recevoir l'argent — choisi par le client, jamais par l'admin */}
-        <Text style={[styles.label, { marginTop: 22 }]}>Où veux-tu recevoir l'argent ?</Text>
+        <Text style={[styles.label, { marginTop: 22 }]}>{t("newAid.whereReceive")}</Text>
         <View style={{ flexDirection: "row", gap: 8, marginTop: 6, marginBottom: 4 }}>
           {OPERATORS.map((op) => (
             <TouchableOpacity
               key={op.code}
               onPress={() => setOperator(op.code)}
-              style={[styles.chip, operator === op.code && styles.chipActive]}
+              style={[styles.chip, styles.chipRow, operator === op.code && styles.chipActive]}
             >
+              <OperatorLogos code={op.code} />
               <Text style={[styles.chipText, operator === op.code && styles.chipTextActive]}>{op.label}</Text>
             </TouchableOpacity>
           ))}
         </View>
 
-        <Text style={styles.label}>Numéro {operator === "AIRTEL_MONEY" ? "Airtel Money" : "Moov Money"}</Text>
+        <Text style={styles.label}>{t("newAid.phoneNumber", { operator: operator === "AIRTEL_MONEY" ? "Airtel Money" : "Moov Money" })}</Text>
         <TextInput
           style={styles.input}
           value={receivingPhone}
           onChangeText={setReceivingPhone}
           keyboardType="phone-pad"
-          placeholder="ex : 077000000"
+          placeholder={t("newAid.phonePlaceholder")}
           placeholderTextColor={colors.inkSoft}
         />
 
-        <Text style={styles.label}>Nom sur le compte</Text>
+        <Text style={styles.label}>{t("newAid.accountName")}</Text>
         <TextInput
           style={styles.input}
           value={receivingName}
           onChangeText={setReceivingName}
-          placeholder="Nom et prénom"
+          placeholder={t("newAid.namePlaceholder")}
           placeholderTextColor={colors.inkSoft}
         />
-        <Text style={styles.fieldHint}>
-          Doit correspondre exactement au nom enregistré sur ce compte Mobile Money, sinon le transfert peut échouer.
-        </Text>
+        <Text style={styles.fieldHint}>{t("newAid.nameMatchHint")}</Text>
 
-        <PrimaryButton title="Envoyer la demande" onPress={submit} loading={loading} style={{ marginTop: 20 }} />
+        <PrimaryButton title={t("newAid.send")} onPress={submit} loading={loading} style={{ marginTop: 20 }} />
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -248,6 +344,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14, paddingVertical: 9, borderRadius: 20, backgroundColor: "#fff",
     borderWidth: 1, borderColor: colors.line,
   },
+  chipRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   chipActive: { backgroundColor: colors.ink, borderColor: colors.ink },
   chipText: { fontSize: 13, fontWeight: "600", color: colors.ink },
   chipTextActive: { color: "#fff" },

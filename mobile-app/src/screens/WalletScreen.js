@@ -1,15 +1,18 @@
+import { useTranslation } from "react-i18next";
 import React, { useCallback, useState } from "react";
 import { View, Text, FlatList, TextInput, StyleSheet, RefreshControl, Alert, TouchableOpacity } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import { api, apiErrorMessage } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { Card, ScreenTitle, PrimaryButton, EmptyState } from "../components/ui";
+import { OperatorLogos } from "../components/OperatorLogos";
 import { colors, money } from "../theme";
 
 const REASON_LABELS = {
-  referral_bonus: "Bonus de parrainage",
-  referral_commission: "Commission de parrainage",
-  withdrawal_approved: "Retrait approuvé",
+  referral_bonus: "wallet.reason.referralBonus",
+  referral_commission: "wallet.reason.referralCommission",
+  withdrawal_approved: "wallet.reason.withdrawalApproved",
+  cadeau_admin: "wallet.reason.gift",
 };
 
 const OPERATORS = [
@@ -18,6 +21,7 @@ const OPERATORS = [
 ];
 
 export default function WalletScreen() {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const [wallet, setWallet] = useState(null);
   const [minWithdrawal, setMinWithdrawal] = useState(null);
@@ -50,10 +54,10 @@ export default function WalletScreen() {
   async function withdraw() {
     setError("");
     if (!amount || Number(amount) <= 0) {
-      return setError("Indique un montant valide.");
+      return setError(t("wallet.invalidAmount"));
     }
     if (!receivingPhone.trim() || !receivingName.trim()) {
-      return setError("Le numéro et le nom du compte de réception sont obligatoires.");
+      return setError(t("wallet.receiveInfoRequired"));
     }
     setLoading(true);
     try {
@@ -63,7 +67,7 @@ export default function WalletScreen() {
         receivingPhone: receivingPhone.trim(),
         receivingName: receivingName.trim(),
       });
-      Alert.alert("Demande envoyée", "Ta demande de retrait a été transmise à l'administrateur.");
+      Alert.alert(t("wallet.sentTitle"), t("wallet.sentText"));
       setAmount("");
       load();
     } catch (err) {
@@ -76,10 +80,10 @@ export default function WalletScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.paper, paddingTop: 60 }}>
       <View style={{ paddingHorizontal: 20 }}>
-        <ScreenTitle subtitle="Bonus et commissions de parrainage">Mon portefeuille</ScreenTitle>
+        <ScreenTitle subtitle={t("wallet.subtitle")}>{t("wallet.title")}</ScreenTitle>
 
         <Card>
-          <Text style={styles.label}>Solde disponible</Text>
+          <Text style={styles.label}>{t("wallet.availableBalance")}</Text>
           <Text style={styles.balance}>{money(wallet?.balance)} FCFA</Text>
         </Card>
 
@@ -87,31 +91,32 @@ export default function WalletScreen() {
 
         <Card>
           <Text style={styles.label}>
-            Demander un retrait{minWithdrawal ? ` (minimum ${money(minWithdrawal)} FCFA)` : ""}
+            {t("wallet.requestWithdrawal")}{minWithdrawal ? t("wallet.minimum", { amount: money(minWithdrawal) }) : ""}
           </Text>
           <TextInput
             style={styles.input}
             value={amount}
             onChangeText={setAmount}
             keyboardType="numeric"
-            placeholder="Montant en FCFA"
+            placeholder={t("wallet.amountPlaceholder")}
             placeholderTextColor={colors.inkSoft}
           />
 
-          <Text style={[styles.label, { marginTop: 14 }]}>Où veux-tu recevoir l'argent ?</Text>
+          <Text style={[styles.label, { marginTop: 14 }]}>{t("wallet.whereReceive")}</Text>
           <View style={{ flexDirection: "row", gap: 8, marginTop: 6, marginBottom: 4 }}>
             {OPERATORS.map((op) => (
               <TouchableOpacity
                 key={op.code}
                 onPress={() => setOperator(op.code)}
-                style={[styles.chip, operator === op.code && styles.chipActive]}
+                style={[styles.chip, styles.chipRow, operator === op.code && styles.chipActive]}
               >
+                <OperatorLogos code={op.code} />
                 <Text style={[styles.chipText, operator === op.code && styles.chipTextActive]}>{op.label}</Text>
               </TouchableOpacity>
             ))}
           </View>
 
-          <Text style={styles.label}>Numéro {operator === "AIRTEL_MONEY" ? "Airtel Money" : "Moov Money"}</Text>
+          <Text style={styles.label}>{t("wallet.numberLabel")} {operator === "AIRTEL_MONEY" ? "Airtel Money" : "Moov Money"}</Text>
           <TextInput
             style={styles.input}
             value={receivingPhone}
@@ -121,19 +126,19 @@ export default function WalletScreen() {
             placeholderTextColor={colors.inkSoft}
           />
 
-          <Text style={styles.label}>Nom sur le compte</Text>
+          <Text style={styles.label}>{t("wallet.accountName")}</Text>
           <TextInput
             style={styles.input}
             value={receivingName}
             onChangeText={setReceivingName}
-            placeholder="Nom et prénom"
+            placeholder={t("wallet.namePlaceholder")}
             placeholderTextColor={colors.inkSoft}
           />
 
-          <PrimaryButton title="Demander le retrait" onPress={withdraw} loading={loading} style={{ marginTop: 14 }} />
+          <PrimaryButton title={t("wallet.submit")} onPress={withdraw} loading={loading} style={{ marginTop: 14 }} />
         </Card>
 
-        <Text style={[styles.label, { marginTop: 6 }]}>Historique</Text>
+        <Text style={[styles.label, { marginTop: 6 }]}>{t("wallet.history")}</Text>
       </View>
 
       <FlatList
@@ -141,11 +146,11 @@ export default function WalletScreen() {
         keyExtractor={(item) => item.id}
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40, paddingTop: 8 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.gold} />}
-        ListEmptyComponent={<EmptyState text="Aucun mouvement pour le moment." />}
+        ListEmptyComponent={<EmptyState text={t("wallet.empty")} />}
         renderItem={({ item }) => (
           <Card style={{ marginBottom: 8, paddingVertical: 12 }}>
             <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-              <Text style={{ fontSize: 13.5, color: colors.ink }}>{REASON_LABELS[item.reason] || item.reason}</Text>
+              <Text style={{ fontSize: 13.5, color: colors.ink }}>{t(REASON_LABELS[item.reason] || item.reason)}</Text>
               <Text style={{ fontSize: 13.5, fontWeight: "700", color: item.amount < 0 ? colors.danger : colors.success }}>
                 {item.amount > 0 ? "+" : ""}{money(item.amount)} FCFA
               </Text>
@@ -171,6 +176,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14, paddingVertical: 9, borderRadius: 20, backgroundColor: "#fff",
     borderWidth: 1, borderColor: colors.line,
   },
+  chipRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   chipActive: { backgroundColor: colors.ink, borderColor: colors.ink },
   chipText: { fontSize: 13, fontWeight: "600", color: colors.ink },
   chipTextActive: { color: "#fff" },

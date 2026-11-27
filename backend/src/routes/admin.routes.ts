@@ -1,3 +1,4 @@
+import { normalizeUserTrustFloor } from "../modules/points/points.service";
 import { errorBody } from "../errors";
 import { AppError } from "../errors";
 import { listVerifications, getVerificationDetail, decideVerification } from "../modules/verification/admin-verification.service";
@@ -468,6 +469,8 @@ router.post("/users/:id/suspend", async (req, res) => {
 router.post("/users/:id/reactivate", async (req, res) => {
   try {
     const user = await reactivateUser((req.params.id as string), req.auth!.userId);
+    // Compte réactivé : il revient au plancher de confiance (10 points) s'il était en dessous.
+    await normalizeUserTrustFloor(user.id);
     res.json(user);
   } catch (err: any) {
     res.status(400).json(errorBody(err));

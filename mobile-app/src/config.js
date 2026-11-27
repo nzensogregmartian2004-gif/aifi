@@ -25,10 +25,8 @@ export async function authedAssetSource(url) {
   if (!url) return null;
   const uri = assetUrl(url);
   if (uri.startsWith(API_ROOT) === false) return { uri }; // URL externe (http complet) : pas de token à joindre
-  const AsyncStorage =
-    require("@react-native-async-storage/async-storage").default;
-  const { TOKEN_KEY } = require("./api/client");
-  const token = await AsyncStorage.getItem(TOKEN_KEY);
+  const { getToken } = require("./storage/tokenStorage");
+  const token = await getToken();
   return {
     uri,
     headers: token ? { Authorization: `Bearer ${token}` } : undefined,

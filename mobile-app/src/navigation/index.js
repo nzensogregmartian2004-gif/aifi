@@ -1,11 +1,15 @@
+import i18n from "../i18n";
 import React, { useEffect, useState } from "react";
-import { View, ActivityIndicator, Pressable, StyleSheet } from "react-native";
+import { View, ActivityIndicator, Pressable, StyleSheet, StatusBar } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { NavigationContainer } from "@react-navigation/native";
+import { navigationRef } from "../navigationRef";
+import { initPushNavigation, flushPendingNavigation } from "../pushNavigation";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../context/AuthContext";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors } from "../theme";
 
 import OnboardingScreen, { ONBOARDING_SEEN_KEY } from "../screens/OnboardingScreen";
@@ -17,6 +21,7 @@ import NewAidRequestScreen from "../screens/NewAidRequestScreen";
 import WalletScreen from "../screens/WalletScreen";
 import ReferralsScreen from "../screens/ReferralsScreen";
 import NotificationsScreen from "../screens/NotificationsScreen";
+import NotificationSettingsScreen from "../screens/NotificationSettingsScreen";
 import ProfileScreen from "../screens/ProfileScreen";
 import MessagesScreen from "../screens/MessagesScreen";
 import PremiumScreen from "../screens/PremiumScreen";
@@ -34,6 +39,13 @@ import AdminAuditLogScreen from "../screens/admin/AdminAuditLogScreen";
 import AdminManageAdminsScreen from "../screens/admin/AdminManageAdminsScreen";
 import AdminSettingsScreen from "../screens/admin/AdminSettingsScreen";
 import AdminAnalyticsScreen from "../screens/admin/AdminAnalyticsScreen";
+import AdminVerificationsScreen from "../screens/admin/AdminVerificationsScreen";
+import AdminVerificationDetailScreen from "../screens/admin/AdminVerificationDetailScreen";
+import VerificationScreen from "../screens/VerificationScreen";
+import AdminGiftsScreen from "../screens/admin/AdminGiftsScreen";
+import AdminBlacklistScreen from "../screens/admin/AdminBlacklistScreen";
+import AdminRiskScreen from "../screens/admin/AdminRiskScreen";
+import AdminPendingPaymentsScreen from "../screens/admin/AdminPendingPaymentsScreen";
 
 const RootStack = createNativeStackNavigator();
 const AidStack = createNativeStackNavigator();
@@ -42,6 +54,7 @@ const AdminUsersStack = createNativeStackNavigator();
 const AdminMessagesStack = createNativeStackNavigator();
 const AdminHomeStack = createNativeStackNavigator();
 const AdminTab = createBottomTabNavigator();
+const AdminStack = createNativeStackNavigator();
 
 const ADMIN_TAB_ICONS = {
   AdminAccueil: "home-outline",
@@ -125,53 +138,43 @@ function AdminHomeNavigator() {
   );
 }
 
-function AdminTabs() {
+// Espace admin : une seule pile, sans barre du bas. Tout se pilote depuis le tableau de
+// bord (tuiles, cloche, photo de profil). Chaque écran secondaire a un bouton retour.
+const ADMIN_SCREEN_OPTIONS = {
+  headerShown: true,
+  headerTitle: "",
+  headerBackTitleVisible: false,
+  headerTintColor: colors.ink,
+  headerStyle: { backgroundColor: colors.paper },
+  headerShadowVisible: false,
+};
+
+function AdminRoot() {
   return (
-    <AdminTab.Navigator
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: colors.gold,
-        tabBarInactiveTintColor: colors.inkSoft,
-        tabBarStyle: { backgroundColor: colors.ink, borderTopWidth: 0, height: 64, paddingBottom: 10, paddingTop: 8 },
-        tabBarLabelStyle: { fontSize: 10.5, fontWeight: "600" },
-      }}
-    >
-      <AdminTab.Screen
-        name="AdminAccueil"
-        component={AdminHomeNavigator}
-        options={{ tabBarLabel: "Accueil", tabBarIcon: makeTabBarIcon(ADMIN_TAB_ICONS.AdminAccueil) }}
-      />
-      <AdminTab.Screen
-        name="AdminAides"
-        component={AdminAidRequestsScreen}
-        options={{ tabBarLabel: "Aides", tabBarIcon: makeTabBarIcon(ADMIN_TAB_ICONS.AdminAides) }}
-      />
-      <AdminTab.Screen
-        name="AdminDepot"
-        component={AdminQuickDepositScreen}
-        options={{ tabBarLabel: "Dépôt", tabBarIcon: makeTabBarIcon(ADMIN_TAB_ICONS.AdminDepot) }}
-      />
-      <AdminTab.Screen
-        name="AdminRetraits"
-        component={AdminWithdrawalsScreen}
-        options={{ tabBarLabel: "Retraits", tabBarIcon: makeTabBarIcon(ADMIN_TAB_ICONS.AdminRetraits) }}
-      />
-      <AdminTab.Screen
-        name="AdminUtilisateurs"
-        component={AdminUsersNavigator}
-        options={{ tabBarLabel: "Clients", tabBarIcon: makeTabBarIcon(ADMIN_TAB_ICONS.AdminUtilisateurs) }}
-      />
-      <AdminTab.Screen
-        name="AdminMessages"
-        component={AdminMessagesNavigator}
-        options={{ tabBarLabel: "Messages", tabBarIcon: makeTabBarIcon(ADMIN_TAB_ICONS.AdminMessages) }}
-      />
-      <AdminTab.Screen
-        name="AdminProfil"
-        component={ProfileScreen}
-        options={{ tabBarLabel: "Profil", tabBarIcon: makeTabBarIcon(ADMIN_TAB_ICONS.AdminProfil) }}
-      />
-    </AdminTab.Navigator>
+    <AdminStack.Navigator initialRouteName="AdminDashboardHome" screenOptions={ADMIN_SCREEN_OPTIONS}>
+      <AdminStack.Screen name="AdminDashboardHome" component={AdminDashboardScreen} options={{ headerShown: false }} />
+      <AdminStack.Screen name="AdminDeclarations" component={AdminRepaymentDeclarationsScreen} />
+      <AdminStack.Screen name="AdminArchives" component={AdminAuditLogScreen} />
+      <AdminStack.Screen name="AdminAides" component={AdminAidRequestsScreen} />
+      <AdminStack.Screen name="AdminDepot" component={AdminQuickDepositScreen} />
+      <AdminStack.Screen name="AdminRetraits" component={AdminWithdrawalsScreen} />
+      <AdminStack.Screen name="AdminUtilisateurs" component={AdminUsersScreen} />
+      <AdminStack.Screen name="AdminUserDetail" component={AdminUserDetailScreen} />
+      <AdminStack.Screen name="AdminChat" component={AdminChatScreen} />
+      <AdminStack.Screen name="AdminConversationsList" component={AdminConversationsScreen} />
+      <AdminStack.Screen name="AdminProfil" component={ProfileScreen} />
+      <AdminStack.Screen name="Notifications" component={NotificationsScreen} />
+      <AdminStack.Screen name="NotificationSettings" component={NotificationSettingsScreen} />
+      <AdminStack.Screen name="AdminManageAdmins" component={AdminManageAdminsScreen} />
+      <AdminStack.Screen name="AdminSettings" component={AdminSettingsScreen} />
+      <AdminStack.Screen name="AdminAnalytics" component={AdminAnalyticsScreen} />
+      <AdminStack.Screen name="AdminVerifications" component={AdminVerificationsScreen} />
+      <AdminStack.Screen name="AdminVerificationDetail" component={AdminVerificationDetailScreen} />
+      <AdminStack.Screen name="AdminGifts" component={AdminGiftsScreen} />
+      <AdminStack.Screen name="AdminBlacklist" component={AdminBlacklistScreen} />
+      <AdminStack.Screen name="AdminRisk" component={AdminRiskScreen} />
+      <AdminStack.Screen name="AdminPendingPayments" component={AdminPendingPaymentsScreen} />
+    </AdminStack.Navigator>
   );
 }
 
@@ -190,8 +193,8 @@ function MainTabs() {
         tabBarLabelStyle: { fontSize: 11, fontWeight: "600" },
       }}
     >
-      <Tab.Screen name="Accueil" component={DashboardScreen} options={{ tabBarIcon: makeTabBarIcon(CLIENT_TAB_ICONS.Accueil) }} />
-      <Tab.Screen name="Portefeuille" component={WalletScreen} options={{ tabBarIcon: makeTabBarIcon(CLIENT_TAB_ICONS.Portefeuille) }} />
+      <Tab.Screen name="Accueil" component={DashboardScreen} options={{ tabBarLabel: i18n.t("nav.home"), tabBarIcon: makeTabBarIcon(CLIENT_TAB_ICONS.Accueil) }} />
+      <Tab.Screen name="Portefeuille" component={WalletScreen} options={{ tabBarLabel: i18n.t("nav.wallet"), tabBarIcon: makeTabBarIcon(CLIENT_TAB_ICONS.Portefeuille) }} />
       {/* Bouton central, seul vrai "5ème" logique de la barre — la demande
           d'aide se fait déjà depuis le tableau de bord, donc "Aides" n'a plus
           besoin d'être un onglet séparé ici (elle reste accessible via les
@@ -205,14 +208,15 @@ function MainTabs() {
           tabBarButton: (props) => <CenterMessagesButton {...props} />,
         }}
       />
-      <Tab.Screen name="Parrainage" component={ReferralsScreen} options={{ tabBarIcon: makeTabBarIcon(CLIENT_TAB_ICONS.Parrainage) }} />
-      <Tab.Screen name="Profil" component={ProfileScreen} options={{ tabBarIcon: makeTabBarIcon(CLIENT_TAB_ICONS.Profil) }} />
+      <Tab.Screen name="Parrainage" component={ReferralsScreen} options={{ tabBarLabel: i18n.t("nav.referral"), tabBarIcon: makeTabBarIcon(CLIENT_TAB_ICONS.Parrainage) }} />
+      <Tab.Screen name="Profil" component={ProfileScreen} options={{ tabBarLabel: i18n.t("nav.profile"), tabBarIcon: makeTabBarIcon(CLIENT_TAB_ICONS.Profil) }} />
     </Tab.Navigator>
   );
 }
 
 export default function RootNavigator() {
   const { isAuthenticated, isAdmin, booting } = useAuth();
+  const insets = useSafeAreaInsets();
   const [checkingOnboarding, setCheckingOnboarding] = useState(true);
   const [onboardingSeen, setOnboardingSeen] = useState(true);
 
@@ -223,6 +227,17 @@ export default function RootNavigator() {
     });
   }, []);
 
+  // Écran de démarrage à fond sombre : texte de la barre d'état en clair pendant son affichage
+  const startingUp = booting || checkingOnboarding;
+  useEffect(() => {
+    if (!startingUp) return undefined;
+    StatusBar.setBarStyle("light-content", true);
+    return () => StatusBar.setBarStyle("dark-content", true);
+  }, [startingUp]);
+
+  // Tap sur une notification : ouvre le bon écran (messages, demandes, notifications).
+  useEffect(() => initPushNavigation(), []);
+
   if (booting || checkingOnboarding) {
     return (
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.ink }}>
@@ -232,23 +247,28 @@ export default function RootNavigator() {
   }
 
   return (
-    <NavigationContainer>
-      <RootStack.Navigator screenOptions={{ headerShown: false }}>
+    <NavigationContainer ref={navigationRef} onReady={flushPendingNavigation}>
+      <RootStack.Navigator
+        screenOptions={{
+          headerShown: false,
+          // Encoche / horloge : contenu sous la zone système, fond clair entre les deux
+          contentStyle: { paddingTop: insets.top, backgroundColor: colors.paper },
+        }}
+      >
         {isAuthenticated ? (
           isAdmin ? (
             <>
-              <RootStack.Screen name="Main" component={AdminTabs} />
-              <RootStack.Screen name="AdminManageAdmins" component={AdminManageAdminsScreen} />
-              <RootStack.Screen name="AdminSettings" component={AdminSettingsScreen} />
-              <RootStack.Screen name="AdminAnalytics" component={AdminAnalyticsScreen} />
+              <RootStack.Screen name="Main" component={AdminRoot} options={{ contentStyle: { paddingTop: 0 } }} />
             </>
           ) : (
             <>
               <RootStack.Screen name="Main" component={MainTabs} />
               <RootStack.Screen name="Onboarding" component={OnboardingScreen} />
               <RootStack.Screen name="Notifications" component={NotificationsScreen} />
+              <RootStack.Screen name="NotificationSettings" component={NotificationSettingsScreen} />
               <RootStack.Screen name="Aides" component={AidNavigator} />
               <RootStack.Screen name="Premium" component={PremiumScreen} />
+              <RootStack.Screen name="Verification" component={VerificationScreen} />
             </>
           )
         ) : (

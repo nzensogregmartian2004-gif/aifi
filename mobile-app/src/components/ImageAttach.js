@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { View, Text, Image, TouchableOpacity, StyleSheet, ActionSheetIOS, Platform, Alert, ActivityIndicator } from "react-native";
 import * as ImagePicker from "expo-image-picker";
+import { useTranslation } from "react-i18next";
 import { colors, radius } from "../theme";
 import { uploadImage, apiErrorMessage } from "../api/client";
 
@@ -9,7 +10,9 @@ import { uploadImage, apiErrorMessage } from "../api/client";
  * vers le serveur, et remonte l'URL relative via onChange("/uploads/xxx.jpg").
  * Affiche un aperçu une fois l'image envoyée.
  */
-export default function ImageAttach({ value, onChange, label = "Joindre une photo justificative" }) {
+export default function ImageAttach({ value, onChange, label }) {
+  const { t } = useTranslation();
+  const caption = label ?? t("attach.label");
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
   // Aperçu local affiché tout de suite, avant même que l'upload ne parte —
@@ -21,7 +24,7 @@ export default function ImageAttach({ value, onChange, label = "Joindre une phot
       ? await ImagePicker.requestCameraPermissionsAsync()
       : await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
-      setError("Autorisation refusée. Active l'accès dans les réglages du téléphone.");
+      setError(t("attach.permission"));
       return;
     }
 
@@ -48,17 +51,17 @@ export default function ImageAttach({ value, onChange, label = "Joindre une phot
   function choose() {
     if (Platform.OS === "ios") {
       ActionSheetIOS.showActionSheetWithOptions(
-        { options: ["Annuler", "Prendre une photo", "Choisir dans la galerie"], cancelButtonIndex: 0 },
+        { options: [t("attach.cancel"), t("attach.camera"), t("attach.gallery")], cancelButtonIndex: 0 },
         (index) => {
           if (index === 1) pick(true);
           if (index === 2) pick(false);
         }
       );
     } else {
-      Alert.alert("Justificatif", "Comment veux-tu ajouter la photo ?", [
-        { text: "Annuler", style: "cancel" },
-        { text: "Prendre une photo", onPress: () => pick(true) },
-        { text: "Galerie", onPress: () => pick(false) },
+      Alert.alert(t("attach.title"), t("attach.question"), [
+        { text: t("attach.cancel"), style: "cancel" },
+        { text: t("attach.camera"), onPress: () => pick(true) },
+        { text: t("attach.galleryShort"), onPress: () => pick(false) },
       ]);
     }
   }
@@ -74,12 +77,12 @@ export default function ImageAttach({ value, onChange, label = "Joindre une phot
             {uploading && (
               <View style={styles.uploadOverlay}>
                 <ActivityIndicator color="#fff" />
-                <Text style={styles.uploadOverlayText}>Envoi en cours…</Text>
+                <Text style={styles.uploadOverlayText}>{t("attach.uploading")}</Text>
               </View>
             )}
           </View>
         ) : (
-          <Text style={styles.text}>📎 {label}</Text>
+          <Text style={styles.text}>📎 {caption}</Text>
         )}
       </TouchableOpacity>
       {!!error && <Text style={{ color: colors.danger, fontSize: 12, marginTop: 6 }}>{error}</Text>}

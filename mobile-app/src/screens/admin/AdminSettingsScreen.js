@@ -1,33 +1,39 @@
+import { useTranslation } from "react-i18next";
 import React, { useCallback, useState } from "react";
 import { View, Text, TextInput, StyleSheet, FlatList, KeyboardAvoidingView, Platform, ScrollView, Alert } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import { Ionicons } from "@expo/vector-icons";
 import { api, apiErrorMessage } from "../../api/client";
 import { Card, ScreenTitle, PrimaryButton, EmptyState } from "../../components/ui";
+import PushSettingsCard from "../../components/PushSettingsCard";
 import { colors, money } from "../../theme";
+import AdminCommunityCard from "../../components/AdminCommunityCard";
 
 const SETTINGS_FIELDS = [
-  { key: "serviceFeePercent", label: "Frais de service (%) — ajoutés au remboursement" },
-  { key: "minRepaymentAmount", label: "Montant minimum d'une avance de remboursement (FCFA)" },
-  { key: "referralBonus", label: "Bonus de parrainage (FCFA)" },
-  { key: "referralPoints", label: "Points de parrainage" },
-  { key: "commissionPercent", label: "Commission de parrainage (%)" },
-  { key: "minWithdrawal", label: "Retrait minimum (FCFA)" },
-  { key: "latePenaltyPoints", label: "Pénalité de retard (points)" },
-  { key: "reminderDaysBefore", label: "Rappel avant échéance (jours)" },
+  { key: "serviceFeePercent", label: "admin.settings.fields.serviceFeePercent" },
+  { key: "minRepaymentAmount", label: "admin.settings.fields.minRepaymentAmount" },
+  { key: "referralBonus", label: "admin.settings.fields.referralBonus" },
+  { key: "referralPoints", label: "admin.settings.fields.referralPoints" },
+  { key: "commissionPercent", label: "admin.settings.fields.commissionPercent" },
+  { key: "minWithdrawal", label: "admin.settings.fields.minWithdrawal" },
+  { key: "latePenaltyPoints", label: "admin.settings.fields.latePenaltyPoints" },
+  { key: "standardGraceDays", label: "admin.settings.fields.standardGraceDays" },
+  { key: "flexibleDueMinPoints", label: "admin.settings.fields.flexibleDueMinPoints" },
+  { key: "flexibleDueMinDays", label: "admin.settings.fields.flexibleDueMinDays" },
 ];
 
 const PREMIUM_SETTINGS_FIELDS = [
-  { key: "premiumMonthlyPrice", label: "Prix de l'abonnement AIFI+ (FCFA / mois)" },
-  { key: "premiumServiceFeePercent", label: "Frais de service AIFI+ (%) — remplace le taux normal" },
-  { key: "premiumCeilingMultiplier", label: "Multiplicateur de plafond AIFI+ (ex : 3 = ×3)" },
-  { key: "premiumMaxCeiling", label: "Plafond maximum AIFI+, même avec le multiplicateur (FCFA)" },
-  { key: "premiumGraceDays", label: "Jours de sursis AIFI+ avant pénalité de retard" },
+  { key: "premiumPrice", label: "admin.settings.fields.premiumPrice" },
+  { key: "premiumDurationDays", label: "admin.settings.fields.premiumDurationDays" },
+  { key: "premiumServiceFeePercent", label: "admin.settings.fields.premiumServiceFeePercent" },
+  { key: "freePointsCap", label: "admin.settings.fields.freePointsCap" },
+  { key: "premiumGraceDays", label: "admin.settings.fields.premiumGraceDays" },
 ];
 
 const ALL_SETTINGS_FIELDS = [...SETTINGS_FIELDS, ...PREMIUM_SETTINGS_FIELDS];
 
 export default function AdminSettingsScreen() {
+  const { t } = useTranslation();
   const [settings, setSettings] = useState(null);
   const [tiers, setTiers] = useState([]);
   const [durationTiers, setDurationTiers] = useState([]);
@@ -56,7 +62,7 @@ export default function AdminSettingsScreen() {
       ALL_SETTINGS_FIELDS.forEach((f) => { payload[f.key] = Number(settings[f.key]); });
       const { data } = await api.patch("/admin/settings", payload);
       setSettings(data);
-      Alert.alert("Enregistré", "Les réglages généraux ont été mis à jour.");
+      Alert.alert(t("admin.settings.saved"), t("admin.settings.savedBody"));
     } catch (err) {
       setError(apiErrorMessage(err));
     } finally {
@@ -72,7 +78,7 @@ export default function AdminSettingsScreen() {
       setNewTier({ minPoints: "", ceiling: "" });
       load();
     } catch (err) {
-      Alert.alert("Erreur", apiErrorMessage(err));
+      Alert.alert(t("admin.settings.error"), apiErrorMessage(err));
     } finally {
       setSavingTier(false);
     }
@@ -83,7 +89,7 @@ export default function AdminSettingsScreen() {
       await api.delete(`/admin/settings/tiers/${id}`);
       load();
     } catch (err) {
-      Alert.alert("Erreur", apiErrorMessage(err));
+      Alert.alert(t("admin.settings.error"), apiErrorMessage(err));
     }
   }
 
@@ -98,7 +104,7 @@ export default function AdminSettingsScreen() {
       setNewDurationTier({ minAmount: "", durationDays: "" });
       load();
     } catch (err) {
-      Alert.alert("Erreur", apiErrorMessage(err));
+      Alert.alert(t("admin.settings.error"), apiErrorMessage(err));
     } finally {
       setSavingDurationTier(false);
     }
@@ -109,17 +115,17 @@ export default function AdminSettingsScreen() {
       await api.delete(`/admin/settings/duration-tiers/${id}`);
       load();
     } catch (err) {
-      Alert.alert("Erreur", apiErrorMessage(err));
+      Alert.alert(t("admin.settings.error"), apiErrorMessage(err));
     }
   }
 
   function confirmReset() {
     Alert.alert(
-      "Tout réinitialiser ?",
-      "Cette action supprime DÉFINITIVEMENT toutes les demandes d'aide, remboursements, paiements, notifications, messages et TOUS les comptes clients. Les réglages et grilles restent inchangés. Ceci est irréversible.",
+      t("admin.settings.resetTitle"),
+      t("admin.settings.resetBody"),
       [
-        { text: "Annuler", style: "cancel" },
-        { text: "Oui, tout supprimer", style: "destructive", onPress: performReset },
+        { text: t("admin.settings.cancel"), style: "cancel" },
+        { text: t("admin.settings.confirmDelete"), style: "destructive", onPress: performReset },
       ]
     );
   }
@@ -134,7 +140,7 @@ export default function AdminSettingsScreen() {
         `${data.clientsDeleted} compte(s) client, ${data.aidRequestsDeleted} demande(s) d'aide et ${data.paymentsDeleted} transaction(s) supprimés. Base propre pour la production.`
       );
     } catch (err) {
-      Alert.alert("Erreur", apiErrorMessage(err));
+      Alert.alert(t("admin.settings.error"), apiErrorMessage(err));
     } finally {
       setResetting(false);
     }
@@ -143,23 +149,25 @@ export default function AdminSettingsScreen() {
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.paper }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 60, paddingBottom: 40 }}>
-        <ScreenTitle subtitle="Grille de plafonds, taux, durées et réglages généraux">Paramètres</ScreenTitle>
+        <ScreenTitle subtitle={t("admin.settings.subtitle")}>{t("admin.settings.title")}</ScreenTitle>
+        <PushSettingsCard />
 
         {!!error && <Card><Text style={{ color: colors.danger }}>{error}</Text></Card>}
+        <AdminCommunityCard />
 
         <Card>
-          <Text style={styles.cardTitle}>Réglages généraux</Text>
+          <Text style={styles.cardTitle}>{t("admin.settings.general")}</Text>
           <Text style={styles.subText}>
             Ex : frais de service à 33% → une aide de 10 000 FCFA reçue devient 13 300 FCFA à rembourser. Le taux est
             figé au moment de chaque demande, le modifier ici n'affecte pas les demandes déjà en cours.
           </Text>
           {!settings ? (
-            <Text style={styles.muted}>Chargement...</Text>
+            <Text style={styles.muted}>{t("admin.settings.loading")}</Text>
           ) : (
             <>
               {SETTINGS_FIELDS.map((f) => (
                 <View key={f.key}>
-                  <Text style={styles.label}>{f.label}</Text>
+                  <Text style={t(styles.label)}>{t(f.label)}</Text>
                   <TextInput
                     style={styles.input}
                     keyboardType="numeric"
@@ -168,7 +176,7 @@ export default function AdminSettingsScreen() {
                   />
                 </View>
               ))}
-              <PrimaryButton title="Enregistrer" onPress={saveSettings} loading={savingSettings} style={{ marginTop: 12 }} />
+              <PrimaryButton title={t("admin.settings.save")} onPress={saveSettings} loading={savingSettings} style={{ marginTop: 12 }} />
             </>
           )}
         </Card>
@@ -179,17 +187,15 @@ export default function AdminSettingsScreen() {
             <Text style={[styles.cardTitle, { marginLeft: 8, marginBottom: 0 }]}>AIFI+</Text>
           </View>
           <Text style={styles.subText}>
-            Ces réglages définissent les avantages des membres AIFI+ : frais réduits, plafond majoré (multiplicateur
-            plafonné dur), sursis de retard et prix de l'abonnement. Le badge et l'accès sont accordés soit par
-            paiement (renouvellement automatique), soit manuellement depuis la fiche d'un client.
+            {t("admin.settings.premiumInfo")}
           </Text>
           {!settings ? (
-            <Text style={styles.muted}>Chargement...</Text>
+            <Text style={styles.muted}>{t("admin.settings.loading")}</Text>
           ) : (
             <>
               {PREMIUM_SETTINGS_FIELDS.map((f) => (
                 <View key={f.key}>
-                  <Text style={styles.label}>{f.label}</Text>
+                  <Text style={t(styles.label)}>{t(f.label)}</Text>
                   <TextInput
                     style={styles.input}
                     keyboardType="numeric"
@@ -199,7 +205,7 @@ export default function AdminSettingsScreen() {
                 </View>
               ))}
               <PrimaryButton
-                title="Enregistrer"
+                title={t("admin.settings.save")}
                 onPress={saveSettings}
                 loading={savingSettings}
                 style={{ marginTop: 12, backgroundColor: colors.premium }}
@@ -215,16 +221,16 @@ export default function AdminSettingsScreen() {
             TOUS les comptes clients — pour repartir d'une base honnête au vrai lancement en production. Les réglages
             et grilles ci-dessus, ainsi que les comptes administrateurs, sont conservés. Action irréversible.
           </Text>
-          <Text style={styles.label}>Tape REINITIALISER pour activer le bouton</Text>
+          <Text style={t(styles.label)}>{t("admin.settings.resetTypeHint")}</Text>
           <TextInput
             style={styles.input}
             value={resetConfirmText}
             onChangeText={setResetConfirmText}
-            placeholder="REINITIALISER"
+            placeholder={t("admin.settings.resetPlaceholder")}
             autoCapitalize="characters"
           />
           <PrimaryButton
-            title="Tout réinitialiser"
+            title={t("admin.settings.resetButton")}
             variant="danger"
             disabled={resetConfirmText.trim().toUpperCase() !== "REINITIALISER"}
             onPress={confirmReset}
@@ -234,7 +240,7 @@ export default function AdminSettingsScreen() {
         </Card>
 
         <Card>
-          <Text style={styles.cardTitle}>Grille : paliers de points → plafonds</Text>
+          <Text style={styles.cardTitle}>{t("admin.settings.gridPoints")}</Text>
           <Text style={styles.subText}>
             Détermine le plafond d'aide accessible à un client selon ses points de confiance.
           </Text>
@@ -242,11 +248,11 @@ export default function AdminSettingsScreen() {
             data={tiers}
             keyExtractor={(t) => t.id}
             scrollEnabled={false}
-            ListEmptyComponent={<EmptyState text="Aucun palier configuré." />}
+            ListEmptyComponent={<EmptyState text={t("admin.settings.empty")} />}
             renderItem={({ item }) => (
               <View style={styles.row}>
                 <Text style={styles.rowText}>{item.minPoints}+ points → {money(item.ceiling)} FCFA</Text>
-                <PrimaryButton title="Supprimer" variant="outline" onPress={() => deleteTier(item.id)} style={styles.rowBtn} />
+                <PrimaryButton title={t("admin.settings.delete")} variant="outline" onPress={() => deleteTier(item.id)} style={styles.rowBtn} />
               </View>
             )}
           />
@@ -254,23 +260,23 @@ export default function AdminSettingsScreen() {
             <TextInput
               style={[styles.input, { flex: 1 }]}
               keyboardType="numeric"
-              placeholder="Points min."
+              placeholder={t("admin.settings.pointsMin")}
               value={newTier.minPoints}
               onChangeText={(v) => setNewTier({ ...newTier, minPoints: v })}
             />
             <TextInput
               style={[styles.input, { flex: 1 }]}
               keyboardType="numeric"
-              placeholder="Plafond FCFA"
+              placeholder={t("admin.settings.ceilingPlaceholder")}
               value={newTier.ceiling}
               onChangeText={(v) => setNewTier({ ...newTier, ceiling: v })}
             />
           </View>
-          <PrimaryButton title="Ajouter / mettre à jour le palier" variant="outline" onPress={addTier} loading={savingTier} style={{ marginTop: 10 }} />
+          <PrimaryButton title={t("admin.settings.addTier")} variant="outline" onPress={addTier} loading={savingTier} style={{ marginTop: 10 }} />
         </Card>
 
         <Card>
-          <Text style={styles.cardTitle}>Grille : montant → durée de remboursement</Text>
+          <Text style={styles.cardTitle}>{t("admin.settings.gridAmount")}</Text>
           <Text style={styles.subText}>
             Le montant demandé est rattaché au palier immédiatement inférieur. Ex : une demande de 1 300 FCFA entre
             dans le palier 1 000 FCFA et suit sa durée. Modifier la grille n'affecte pas les demandes déjà créées.
@@ -279,11 +285,11 @@ export default function AdminSettingsScreen() {
             data={durationTiers}
             keyExtractor={(t) => t.id}
             scrollEnabled={false}
-            ListEmptyComponent={<EmptyState text="Aucun palier configuré." />}
+            ListEmptyComponent={<EmptyState text={t("admin.settings.empty")} />}
             renderItem={({ item }) => (
               <View style={styles.row}>
                 <Text style={styles.rowText}>{money(item.minAmount)} FCFA → {item.durationDays} jours</Text>
-                <PrimaryButton title="Supprimer" variant="outline" onPress={() => deleteDurationTier(item.id)} style={styles.rowBtn} />
+                <PrimaryButton title={t("admin.settings.delete")} variant="outline" onPress={() => deleteDurationTier(item.id)} style={styles.rowBtn} />
               </View>
             )}
           />
@@ -291,20 +297,20 @@ export default function AdminSettingsScreen() {
             <TextInput
               style={[styles.input, { flex: 1 }]}
               keyboardType="numeric"
-              placeholder="Montant min. FCFA"
+              placeholder={t("admin.settings.amountMin")}
               value={newDurationTier.minAmount}
               onChangeText={(v) => setNewDurationTier({ ...newDurationTier, minAmount: v })}
             />
             <TextInput
               style={[styles.input, { flex: 1 }]}
               keyboardType="numeric"
-              placeholder="Durée (jours)"
+              placeholder={t("admin.settings.durationDays")}
               value={newDurationTier.durationDays}
               onChangeText={(v) => setNewDurationTier({ ...newDurationTier, durationDays: v })}
             />
           </View>
           <PrimaryButton
-            title="Ajouter / mettre à jour le palier"
+            title={t("admin.settings.addTier")}
             variant="outline"
             onPress={addDurationTier}
             loading={savingDurationTier}

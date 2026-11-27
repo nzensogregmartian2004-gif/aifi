@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import React, { useCallback, useState } from "react";
 import { View, Text, FlatList, StyleSheet, RefreshControl } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
@@ -10,6 +11,7 @@ import { colors, money } from "../theme";
 const REPAYABLE_STATUSES = ["ACCEPTED", "DISBURSED", "LATE"];
 
 export default function AidRequestsScreen({ navigation }) {
+  const { t, i18n } = useTranslation();
   const [requests, setRequests] = useState([]);
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
@@ -51,11 +53,11 @@ export default function AidRequestsScreen({ navigation }) {
   return (
     <View style={{ flex: 1, backgroundColor: colors.paper, paddingTop: 60 }}>
       <View style={{ paddingHorizontal: 20 }}>
-        <ScreenTitle subtitle="Suis l'état de tes demandes et remboursements" right={<HelpButton onPress={() => setHelpVisible(true)} />}>
+        <ScreenTitle subtitle={t("aids.subtitle")} right={<HelpButton onPress={() => setHelpVisible(true)} />}>
           Mes aides
         </ScreenTitle>
         {!!error && <Card><Text style={{ color: colors.danger }}>{error}</Text></Card>}
-        <PrimaryButton title="Nouvelle demande" onPress={() => navigation.navigate("NewAidRequest")} style={{ marginBottom: 14 }} />
+        <PrimaryButton title={t("aids.newRequest")} onPress={() => navigation.navigate("NewAidRequest")} style={{ marginBottom: 14 }} />
       </View>
 
       <FlatList
@@ -63,7 +65,7 @@ export default function AidRequestsScreen({ navigation }) {
         keyExtractor={(item) => item.id}
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.gold} />}
-        ListEmptyComponent={<EmptyState text="Tu n'as encore fait aucune demande d'aide." />}
+        ListEmptyComponent={<EmptyState text={t("aids.empty")} />}
         renderItem={({ item }) => {
           const repaid = item.repayments.reduce((s, r) => s + r.amount, 0);
           const remaining = item.amountDue - repaid;
@@ -77,11 +79,15 @@ export default function AidRequestsScreen({ navigation }) {
               {item.amountDue !== item.amount && (
                 <Text style={styles.meta}>Total à rembourser (frais inclus) : {money(item.amountDue)} FCFA</Text>
               )}
-              {item.dueDate && (
-                <Text style={styles.meta}>
-                  Échéance : {new Date(item.dueDate).toLocaleDateString("fr-FR")}
-                </Text>
-              )}
+              {item.dueDate && (() => {
+                const overdue =
+                  ["ACCEPTED", "DISBURSED", "LATE"].includes(item.status) && new Date(item.dueDate) < new Date();
+                return (
+                  <Text style={[styles.meta, overdue && { color: colors.danger, fontWeight: "700" }]}>
+                    {overdue ? t("aids.overdue") : ""}{t("aids.dueDate", { date: new Date(item.dueDate).toLocaleDateString(i18n.language) })}
+                  </Text>
+                );
+              })()}
               {repaid > 0 && (
                 <Text style={styles.meta}>Remboursé : {money(repaid)} / {money(item.amountDue)} FCFA</Text>
               )}
@@ -90,14 +96,14 @@ export default function AidRequestsScreen({ navigation }) {
                   <Text style={styles.remainingBadgeText}>Reste dû : {money(remaining)} FCFA</Text>
                 </View>
               )}
-              <Text style={styles.metaFaint}>Demandé le {new Date(item.createdAt).toLocaleDateString("fr-FR")}</Text>
+              <Text style={styles.metaFaint}>{t("aids.requestedOn", { date: new Date(item.createdAt).toLocaleDateString(i18n.language) })}</Text>
 
               {canPay && (
                 mypvitAvailable ? (
                   <View style={{ flexDirection: "row", gap: 10, marginTop: 10 }}>
-                    <PrimaryButton title="Rembourser" onPress={() => openPay(item, "full")} style={{ flex: 1 }} />
+                    <PrimaryButton title={t("aids.repay")} onPress={() => openPay(item, "full")} style={{ flex: 1 }} />
                     <PrimaryButton
-                      title="Faire une avance"
+                      title={t("aids.partial")}
                       variant="outline"
                       onPress={() => openPay(item, "partial")}
                       style={{ flex: 1 }}

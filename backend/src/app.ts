@@ -11,6 +11,7 @@ import accountRoutes from "./routes/account.routes";
 import uploadsRoutes from "./routes/uploads.routes";
 import uploadsServeRoutes from "./routes/uploads.serve.routes";
 import paymentsRoutes from "./routes/payments.routes";
+import appVersionRoutes from "./routes/app-version.routes";
 import { isAllowlistedMypvitIp } from "./middleware/verifyWebhookIp";
 
 export const app = express();
@@ -53,6 +54,9 @@ app.use(
 app.get("/health", (_req, res) => {
   res.json({ status: "ok" });
 });
+
+// Mise à jour obligatoire : route publique, consultable sans être connecté.
+app.use("/api/app-version", appVersionRoutes);
 
 app.use("/api/auth", authRoutes);
 app.use("/api/client", clientRoutes);

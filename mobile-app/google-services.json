@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "330930270078",
+    "project_id": "aifi-a616f",
+    "storage_bucket": "aifi-a616f.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:330930270078:android:6deae7bebbc55ca8e48d2f",
+        "android_client_info": {
+          "package_name": "com.aifi.client"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCG2gWEpZrzLbPTPu86SIugWuHgIjNKPbw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
