@@ -73,13 +73,13 @@ test("la majoration enregistrée n'est pas ajoutée deux fois", () => {
 });
 
 
-test("un prêt LATE sans preuve de décaissement rend le total indisponible", () => {
+test("un prêt LATE sans preuve reste compté dans le total et est signalé", () => {
   const summary = buildClientDebtSummary([
     { id: "verified-late", amount: 1_000, amountDue: 1_500, status: "LATE", repayments: [] },
     { id: "legacy-ambiguous-late", amount: 2_000, amountDue: 2_600, status: "LATE", repayments: [] },
   ], new Set(["verified-late"]));
 
-  assert.equal(summary.totalDebt, null);
+  assert.equal(summary.totalDebt, 4_100);
   assert.equal(summary.unverifiedLateCount, 1);
-  assert.deepEqual(summary.loans.map((loan) => loan.id), ["verified-late"]);
+  assert.deepEqual(summary.loans.map((loan) => loan.id), ["verified-late", "legacy-ambiguous-late"]);
 });

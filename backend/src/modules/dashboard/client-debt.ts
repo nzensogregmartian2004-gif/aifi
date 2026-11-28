@@ -36,9 +36,9 @@ export interface ClientDebtLoan {
 }
 
 export interface ClientDebtSummary {
-  // null lorsque des prêts LATE n'ont aucune preuve de décaissement :
-  // afficher un total partiel comme s'il était exact serait trompeur.
-  totalDebt: number | null;
+  // Total de tous les prêts dus. unverifiedLateCount indique seulement combien de
+  // prêts en retard attendent une preuve de décaissement côté administration.
+  totalDebt: number;
   unverifiedLateCount: number;
   loans: ClientDebtLoan[];
 }
@@ -56,7 +56,7 @@ export function buildClientDebtSummary(
     (request) => request.status === "LATE" && !confirmedLateIds.has(request.id)
   ).length;
   const loans = requests
-    .filter((request) => ACCEPTED_STATUSES.includes(request.status) && (request.status !== "LATE" || confirmedLateIds.has(request.id)))
+    .filter((request) => ACCEPTED_STATUSES.includes(request.status))
     .map((request): ClientDebtLoan => {
       const repaid = request.repayments.reduce((sum, repayment) => sum + repayment.amount, 0);
       return {
@@ -73,7 +73,7 @@ export function buildClientDebtSummary(
     });
 
   return {
-    totalDebt: unverifiedLateCount > 0 ? null : loans.reduce((sum, loan) => sum + loan.remaining, 0),
+    totalDebt: loans.reduce((sum, loan) => sum + loan.remaining, 0),
     unverifiedLateCount,
     loans,
   };
