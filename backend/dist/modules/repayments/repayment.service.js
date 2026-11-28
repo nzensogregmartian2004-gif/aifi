@@ -6,6 +6,9 @@ exports.declareRepayment = declareRepayment;
 exports.confirmRepaymentDeclaration = confirmRepaymentDeclaration;
 exports.rejectRepaymentDeclaration = rejectRepaymentDeclaration;
 const rules_1 = require("../finance/rules");
+const late_surcharge_calculator_1 = require("../finance/late-surcharge-calculator");
+const late_surcharge_service_1 = require("../finance/late-surcharge.service");
+const trust_1 = require("../finance/trust");
 const retry_1 = require("../../db/retry");
 const errors_1 = require("../../errors");
 const upload_ownership_1 = require("../uploads/upload-ownership");
@@ -27,10 +30,17 @@ async function recordRepayment(aidRequestId, amount, adminId, proofImageUrl) {
     let streakNotice = null;
     try {
         result = await (0, retry_1.withSerializationRetry)(() => client_1.prisma.$transaction(async (tx) => {
+            const now = new Date();
+            // Rattraper d'abord les journées déjà acquises, dans la même transaction
+            // que le remboursement : le client ne peut pas solder avant leur calcul.
+            const lateSurchargeNotice = await (0, late_surcharge_service_1.applyLateSurchargeInTransaction)(tx, aidRequestId, now, { addPoints: points_service_1.addPoints });
             const aidRequest = await tx.aidRequest.findUniqueOrThrow({
                 where: { id: aidRequestId },
                 include: { repayments: true },
             });
+            if (!["DISBURSED", "LATE"].includes(aidRequest.status)) {
+                throw new errors_1.AppError("AID_NOT_REPAYABLE", "Le remboursement est possible uniquement après confirmation du décaissement.");
+            }
             const totalRepaidBefore = aidRequest.repayments.reduce((s, r) => s + r.amount, 0);
             const remainingBefore = aidRequest.amountDue - totalRepaidBefore;
             if (amount <= 0) {
@@ -49,7 +59,7 @@ async function recordRepayment(aidRequestId, amount, adminId, proofImageUrl) {
                 // Commission sur remboursement des filleuls = avantage réservé à AIFI+.
                 // Le bonus de parrainage initial (à l'inscription du filleul) reste,
                 // lui, ouvert à tout le monde — seule cette commission récurrente est premium.
-                if (sponsor.isPremium) {
+                if ((0, trust_1.isPremiumActive)(sponsor)) {
                     const settings = await tx.appSettings.findUniqueOrThrow({ where: { id: "singleton" } });
                     const commission = Math.floor((amount * settings.commissionPercent) / 100);
                     if (commission > 0) {
@@ -61,7 +71,10 @@ async function recordRepayment(aidRequestId, amount, adminId, proofImageUrl) {
             }
             const remainingAfter = remainingBefore - amount;
             if ((0, rules_1.isSettled)(remainingAfter)) {
-                const wasOnTime = !aidRequest.dueDate || new Date() <= aidRequest.dueDate;
+                const latePhase = aidRequest.dueDate ? (0, rules_1.lateState)(aidRequest.dueDate, now, aidRequest.graceDays).phase : "ON_TIME";
+                const wasOnTime = latePhase === "ON_TIME";
+                const isBillablyLate = Boolean(aidRequest.lateTrustPenaltyAppliedAt) ||
+                    (aidRequest.dueDate ? (0, late_surcharge_calculator_1.eligibleLateDaysAt)(aidRequest.dueDate, now, aidRequest.graceDays) > 0 : false);
                 await tx.aidRequest.update({
                     where: { id: aidRequestId },
                     data: { status: "REPAID" },
@@ -80,12 +93,20 @@ async function recordRepayment(aidRequestId, amount, adminId, proofImageUrl) {
                         streakNotice = { streak: settings.streakLength, points: settings.streakBonusPoints };
                     }
                 }
-                else {
-                    // Un retard casse la série.
+                else if (isBillablyLate) {
+                    // Le délai de grâce protège aussi la série : il ne donne pas de bonus,
+                    // mais ne la casse pas. La série est remise à zéro au premier jour
+                    // pour lequel une majoration est effectivement échue.
                     await tx.user.update({ where: { id: aidRequest.userId }, data: { onTimeStreak: 0 } });
                 }
             }
-            return { remainingAfter, isPartial, fullyRepaid: (0, rules_1.isSettled)(remainingAfter), userId: aidRequest.userId };
+            return {
+                remainingAfter,
+                isPartial,
+                fullyRepaid: (0, rules_1.isSettled)(remainingAfter),
+                userId: aidRequest.userId,
+                lateSurchargeNotice,
+            };
         }, { isolationLevel: "Serializable" }));
     }
     catch (err) {
@@ -97,6 +118,16 @@ async function recordRepayment(aidRequestId, amount, adminId, proofImageUrl) {
     // Après commit : une erreur de journal ou de notification ne doit JAMAIS annuler ni rejouer
     // l'enregistrement (un rejeu compterait un remboursement partiel deux fois).
     try {
+        if (result.lateSurchargeNotice?.shouldNotify) {
+            const notice = result.lateSurchargeNotice;
+            await (0, notification_service_1.notifyUser)(result.userId, notice.penaltyApplied ? "late_start" : "late_reminder", {
+                total: (0, rules_1.formatAmount)(notice.totalRemaining),
+                added: (0, rules_1.formatAmount)(notice.added),
+                daily: (0, rules_1.formatAmount)(notice.daily),
+                days: notice.days,
+                points: notice.pointsLost,
+            }, aidRequestId).catch((err) => console.error("[repayment] notification de majoration non envoyée :", err));
+        }
         if (streakNotice) {
             await (0, notification_service_1.notifyUser)(result.userId, "streak_bonus", streakNotice);
         }
@@ -116,7 +147,8 @@ async function recordRepayment(aidRequestId, amount, adminId, proofImageUrl) {
     catch (err) {
         console.error("[repayment] effets après commit non finalisés :", err);
     }
-    return result;
+    const { lateSurchargeNotice: _lateSurchargeNotice, ...publicResult } = result;
+    return publicResult;
 }
 /**
  * Le client déclare avoir remboursé un montant (hors application, ex: Mobile Money
@@ -137,8 +169,8 @@ async function declareRepayment(userId, aidRequestId, amount, note, proofImageUr
     if (aidRequest.userId !== userId) {
         throw new errors_1.AppError("AID_NOT_OWNED", "Cette demande d'aide ne vous appartient pas");
     }
-    if (!["ACCEPTED", "DISBURSED", "LATE"].includes(aidRequest.status)) {
-        throw new errors_1.AppError("AID_NOT_REPAYABLE", "Cette demande n'est pas en cours de remboursement");
+    if (!["DISBURSED", "LATE"].includes(aidRequest.status)) {
+        throw new errors_1.AppError("AID_NOT_REPAYABLE", "Le remboursement est possible uniquement après confirmation du décaissement.");
     }
     if (!amount || amount <= 0) {
         throw new errors_1.AppError("AMOUNT_NOT_POSITIVE", "Le montant doit être positif");

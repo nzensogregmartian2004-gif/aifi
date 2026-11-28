@@ -25,7 +25,7 @@ const client_1 = require("../../db/client");
  * Un token qui n'existe plus sur l'appareil (DeviceNotRegistered) est effacé.
  * La notification en-app reste toujours créée, quoi qu'il arrive.
  */
-async function sendExpoPush(userId, pushToken, title, body) {
+async function sendExpoPush(userId, pushToken, title, body, data = {}) {
     if (!pushToken || !pushToken.startsWith("ExponentPushToken"))
         return;
     try {
@@ -37,8 +37,9 @@ async function sendExpoPush(userId, pushToken, title, body) {
                 title,
                 body,
                 sound: "default",
-                channelId: "default", // canal Android créé côté app (push.js)
+                channelId: "aifi-alerts", // canal Android créé côté app (push.js)
                 priority: "high", // livraison prioritaire, même app fermée
+                data, // type + demande : permet d'ouvrir le bon écran au tap
             }),
         });
         const json = await res.json().catch(() => null);
@@ -68,7 +69,10 @@ async function notifyUser(userId, type, params = {}, aidRequestId) {
     const notification = await client_1.prisma.notification.create({
         data: { userId, type, message, params: params, aidRequestId },
     });
-    await sendExpoPush(userId, user?.pushEnabled ? user.pushToken : null, "AIFI", message);
+    await sendExpoPush(userId, user?.pushEnabled ? user.pushToken : null, "AIFI", message, {
+        type,
+        aidRequestId: aidRequestId ?? null,
+    });
     return notification;
 }
 /**
@@ -93,7 +97,10 @@ async function notifyAdmins(type, params = {}, aidRequestId) {
             aidRequestId,
         })),
     });
-    await Promise.all(admins.map((a, i) => sendExpoPush(a.id, a.pushEnabled ? a.pushToken : null, "AIFI — action requise", messages[i])));
+    await Promise.all(admins.map((a, i) => sendExpoPush(a.id, a.pushEnabled ? a.pushToken : null, "AIFI — action requise", messages[i], {
+        type,
+        aidRequestId: aidRequestId ?? null,
+    })));
 }
 async function listNotifications(userId) {
     return client_1.prisma.notification.findMany({

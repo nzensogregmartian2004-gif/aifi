@@ -102,7 +102,9 @@
     "repay": "Reembolsar",
     "pendingNotice": "A tua conta aguarda validação por um administrador. Podes consultar o painel, mas só poderás pedir uma ajuda depois de a conta ser validada.",
     "ceilingTitle": "Limite",
-    "availableSum": "Valor disponível"
+    "availableSum": "Valor disponível",
+    "debtUnavailable": "Os dados da dívida não estão disponíveis. Atualiza a aplicação ou tenta novamente mais tarde.",
+    "debtNeedsReview": "Alguns pedidos marcados como atrasados não têm comprovativo de desembolso confirmado. Um administrador deve verificá-los antes de apresentar um total fiável."
   },
   "aids": {
     "subtitle": "Acompanha o estado dos teus pedidos e reembolsos",

@@ -22,12 +22,12 @@ const errors_1 = require("../../errors");
 /**
  * Règles métier pures (sans accès à la base). Testées dans rules.test.ts.
  *
- * Arrondi : le montant dû est toujours un nombre entier de FCFA, arrondi au franc
- * le plus proche (10 000,2 -> 10 000 ; 5 000,9 -> 5 001). Les calculs intermédiaires
- * (majoration par jour, intérêts journaliers) restent exacts ; seul le total est arrondi,
- * une seule fois, pour éviter d'accumuler des écarts.
+ * Arrondi : les montants comptabilisés sont des nombres entiers de FCFA.
+ * Le calcul indicatif `surchargeFor` reste exact ; le service de majoration arrondit
+ * chaque journée au franc pour qu'un rattrapage donne le même résultat qu'un passage
+ * quotidien régulier.
  */
-/** Points retenus pour le plafond. Sans AIFI+, plafonnés à freePointsCap. */
+/** Points retenus pour le plafond : niveau réel, plafonné à freePointsCap sans AIFI+. */
 function effectivePoints(points, isPremium, freePointsCap) {
     return isPremium ? points : Math.min(points, freePointsCap);
 }

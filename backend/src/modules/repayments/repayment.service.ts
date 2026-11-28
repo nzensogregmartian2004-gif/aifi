@@ -1,4 +1,6 @@
-import { AMOUNT_EPSILON, isSettled } from "../finance/rules";
+import { AMOUNT_EPSILON, isSettled, lateState, formatAmount } from "../finance/rules";
+import { eligibleLateDaysAt } from "../finance/late-surcharge-calculator";
+import { applyLateSurchargeInTransaction } from "../finance/late-surcharge.service";
 import { isPremiumActive } from "../finance/trust";
 import { withSerializationRetry } from "../../db/retry";
 import { AppError } from "../../errors";
@@ -24,10 +26,19 @@ export async function recordRepayment(aidRequestId: string, amount: number, admi
   let streakNotice: { streak: number; points: number } | null = null;
   try {
   result = await withSerializationRetry(() => prisma.$transaction(async (tx) => {
+    const now = new Date();
+    // Rattraper d'abord les journées déjà acquises, dans la même transaction
+    // que le remboursement : le client ne peut pas solder avant leur calcul.
+    const lateSurchargeNotice = await applyLateSurchargeInTransaction(tx, aidRequestId, now, { addPoints });
+
     const aidRequest = await tx.aidRequest.findUniqueOrThrow({
       where: { id: aidRequestId },
       include: { repayments: true },
     });
+
+    if (!["DISBURSED", "LATE"].includes(aidRequest.status)) {
+      throw new AppError("AID_NOT_REPAYABLE", "Le remboursement est possible uniquement après confirmation du décaissement.");
+    }
 
     const totalRepaidBefore = aidRequest.repayments.reduce((s, r) => s + r.amount, 0);
     const remainingBefore = aidRequest.amountDue - totalRepaidBefore;
@@ -66,7 +77,10 @@ export async function recordRepayment(aidRequestId: string, amount: number, admi
     const remainingAfter = remainingBefore - amount;
 
     if (isSettled(remainingAfter)) {
-      const wasOnTime = !aidRequest.dueDate || new Date() <= aidRequest.dueDate;
+      const latePhase = aidRequest.dueDate ? lateState(aidRequest.dueDate, now, aidRequest.graceDays).phase : "ON_TIME";
+      const wasOnTime = latePhase === "ON_TIME";
+      const isBillablyLate = Boolean(aidRequest.lateTrustPenaltyAppliedAt) ||
+        (aidRequest.dueDate ? eligibleLateDaysAt(aidRequest.dueDate, now, aidRequest.graceDays) > 0 : false);
 
       await tx.aidRequest.update({
         where: { id: aidRequestId },
@@ -87,13 +101,21 @@ export async function recordRepayment(aidRequestId: string, amount: number, admi
           await addPoints(aidRequest.userId, settings.streakBonusPoints, "serie_remboursements", tx);
           streakNotice = { streak: settings.streakLength, points: settings.streakBonusPoints };
         }
-      } else {
-        // Un retard casse la série.
+      } else if (isBillablyLate) {
+        // Le délai de grâce protège aussi la série : il ne donne pas de bonus,
+        // mais ne la casse pas. La série est remise à zéro au premier jour
+        // pour lequel une majoration est effectivement échue.
         await tx.user.update({ where: { id: aidRequest.userId }, data: { onTimeStreak: 0 } });
       }
     }
 
-    return { remainingAfter, isPartial, fullyRepaid: isSettled(remainingAfter), userId: aidRequest.userId };
+    return {
+      remainingAfter,
+      isPartial,
+      fullyRepaid: isSettled(remainingAfter),
+      userId: aidRequest.userId,
+      lateSurchargeNotice,
+    };
   }, { isolationLevel: "Serializable" }));
   } catch (err: any) {
     if (err?.code === "P2034") {
@@ -105,6 +127,21 @@ export async function recordRepayment(aidRequestId: string, amount: number, admi
   // Après commit : une erreur de journal ou de notification ne doit JAMAIS annuler ni rejouer
   // l'enregistrement (un rejeu compterait un remboursement partiel deux fois).
   try {
+    if (result.lateSurchargeNotice?.shouldNotify) {
+      const notice = result.lateSurchargeNotice;
+      await notifyUser(
+        result.userId,
+        notice.penaltyApplied ? "late_start" : "late_reminder",
+        {
+          total: formatAmount(notice.totalRemaining),
+          added: formatAmount(notice.added),
+          daily: formatAmount(notice.daily),
+          days: notice.days,
+          points: notice.pointsLost,
+        },
+        aidRequestId
+      ).catch((err) => console.error("[repayment] notification de majoration non envoyée :", err));
+    }
     if (streakNotice) {
       await notifyUser(result.userId, "streak_bonus", streakNotice);
     }
@@ -135,7 +172,8 @@ export async function recordRepayment(aidRequestId: string, amount: number, admi
     console.error("[repayment] effets après commit non finalisés :", err);
   }
 
-  return result;
+  const { lateSurchargeNotice: _lateSurchargeNotice, ...publicResult } = result;
+  return publicResult;
 }
 
 /**
@@ -164,8 +202,8 @@ export async function declareRepayment(
   if (aidRequest.userId !== userId) {
     throw new AppError("AID_NOT_OWNED", "Cette demande d'aide ne vous appartient pas");
   }
-  if (!["ACCEPTED", "DISBURSED", "LATE"].includes(aidRequest.status)) {
-    throw new AppError("AID_NOT_REPAYABLE", "Cette demande n'est pas en cours de remboursement");
+  if (!["DISBURSED", "LATE"].includes(aidRequest.status)) {
+    throw new AppError("AID_NOT_REPAYABLE", "Le remboursement est possible uniquement après confirmation du décaissement.");
   }
   if (!amount || amount <= 0) {
     throw new AppError("AMOUNT_NOT_POSITIVE", "Le montant doit être positif");

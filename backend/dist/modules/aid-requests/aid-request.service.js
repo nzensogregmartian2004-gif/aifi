@@ -9,6 +9,7 @@ exports.rejectAidRequest = rejectAidRequest;
 exports.disburseAidRequest = disburseAidRequest;
 exports.disburseAidRequestViaMypvit = disburseAidRequestViaMypvit;
 exports.resolveUncertainAid = resolveUncertainAid;
+const trust_1 = require("../finance/trust");
 const errors_1 = require("../../errors");
 const retry_1 = require("../../db/retry");
 const rules_1 = require("../finance/rules");
@@ -53,7 +54,8 @@ async function computeRequestTerms(userId, amount, requestedDurationDays) {
     const { tierAmount, durationDays: gridDurationDays } = await (0, duration_tier_service_1.computeDurationForAmount)(amount);
     // Le taux ET la durée sont figés à la date de la demande : les modifier plus
     // tard dans les paramètres n'affecte jamais une demande déjà créée.
-    const feePercent = requester.isPremium ? settings.premiumServiceFeePercent : settings.serviceFeePercent;
+    const premiumActive = (0, trust_1.isPremiumActive)(requester, new Date());
+    const feePercent = premiumActive ? settings.premiumServiceFeePercent : settings.serviceFeePercent;
     const gridAmountDue = Math.round(amount * (1 + feePercent / 100));
     const interestAmount = gridAmountDue - amount;
     const chosenDurationDays = requestedDurationDays ?? gridDurationDays;
@@ -66,7 +68,7 @@ async function computeRequestTerms(userId, amount, requestedDurationDays) {
     });
     const amountDue = (0, rules_1.flexibleAmountDue)(amount, gridAmountDue, gridDurationDays, chosenDurationDays);
     const dueDate = new Date(Date.now() + chosenDurationDays * 24 * 60 * 60 * 1000);
-    const graceDays = requester.isPremium ? settings.premiumGraceDays : settings.standardGraceDays;
+    const graceDays = premiumActive ? settings.premiumGraceDays : settings.standardGraceDays;
     return {
         requester,
         settings,

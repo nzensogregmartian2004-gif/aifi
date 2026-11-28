@@ -150,6 +150,15 @@ router.get("/payments/:transactionId/status", async (req, res) => {
         res.status(400).json((0, errors_1.errorBody)(err));
     }
 });
+// Pastille rouge du tableau de bord : nombre de messages de l'administration non lus.
+router.get("/messages/unread-count", async (req, res) => {
+    try {
+        res.json({ count: await (0, message_service_1.countUnreadFromAdmin)(req.auth.userId) });
+    }
+    catch (err) {
+        res.status(400).json((0, errors_1.errorBody)(err));
+    }
+});
 router.get("/messages", async (req, res) => {
     try {
         const messages = await (0, message_service_1.getThread)(req.auth.userId);

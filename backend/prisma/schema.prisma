@@ -145,6 +145,7 @@ model AidRequest {
   gridDurationDays     Int       @default(0)   // durée de la grille : base de calcul de la majoration journalière
   baseAmountDue        Int?                    // montant à rembourser hors majoration (durée choisie)
   lateDaysCharged      Int       @default(0)   // jours de retard déjà facturés (évite les doublons)
+  lateTrustPenaltyAppliedAt DateTime?         // pénalité de confiance appliquée une seule fois, indépendamment des jours facturés
   lateSurchargeAmount  Int       @default(0)   // total des majorations appliquées
   lateNotifiedAt       DateTime?              // dernier message de retard/grâce envoyé
   createdAt            DateTime          @default(now())

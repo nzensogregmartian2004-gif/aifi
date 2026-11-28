@@ -6,6 +6,7 @@ exports.recomputeAllCeilings = recomputeAllCeilings;
 exports.getAllTiers = getAllTiers;
 exports.upsertTier = upsertTier;
 exports.deleteTier = deleteTier;
+const trust_1 = require("../finance/trust");
 const client_1 = require("../../db/client");
 const rules_1 = require("../finance/rules");
 Object.defineProperty(exports, "effectivePoints", { enumerable: true, get: function () { return rules_1.effectivePoints; } });
@@ -19,10 +20,10 @@ async function computeCeiling(points, isPremium = false, db = client_1.prisma) {
  * changement de palier ou de règle, sinon les clients existants gardent l'ancien plafond.
  */
 async function recomputeAllCeilings() {
-    const users = await client_1.prisma.user.findMany({ select: { id: true, points: true, isPremium: true, ceiling: true } });
+    const users = await client_1.prisma.user.findMany({ select: { id: true, points: true, isPremium: true, premiumExpiresAt: true, ceiling: true } });
     let changed = 0;
     for (const u of users) {
-        const ceiling = await computeCeiling(u.points, u.isPremium);
+        const ceiling = await computeCeiling(u.points, (0, trust_1.isPremiumActive)(u, new Date()));
         if (ceiling !== u.ceiling) {
             await client_1.prisma.user.update({ where: { id: u.id }, data: { ceiling } });
             changed++;

@@ -17,6 +17,7 @@ const account_routes_1 = __importDefault(require("./routes/account.routes"));
 const uploads_routes_1 = __importDefault(require("./routes/uploads.routes"));
 const uploads_serve_routes_1 = __importDefault(require("./routes/uploads.serve.routes"));
 const payments_routes_1 = __importDefault(require("./routes/payments.routes"));
+const app_version_routes_1 = __importDefault(require("./routes/app-version.routes"));
 const verifyWebhookIp_2 = require("./middleware/verifyWebhookIp");
 exports.app = (0, express_1.default)();
 // Render place le serveur derrière un reverse proxy : on lui fait confiance
@@ -51,6 +52,8 @@ exports.app.use("/api", (0, express_rate_limit_1.default)({
 exports.app.get("/health", (_req, res) => {
     res.json({ status: "ok" });
 });
+// Mise à jour obligatoire : route publique, consultable sans être connecté.
+exports.app.use("/api/app-version", app_version_routes_1.default);
 exports.app.use("/api/auth", auth_routes_1.default);
 exports.app.use("/api/client", client_routes_1.default);
 exports.app.use("/api/admin", admin_routes_1.default);

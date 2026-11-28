@@ -127,6 +127,7 @@ exports.settingsUpdateSchema = zod_1.z.object({
     latePenaltyPoints: zod_1.z.coerce.number().int().min(0).max(1000).optional(),
     premiumPrice: zod_1.z.coerce.number().int().min(0).max(1000000).optional(),
     premiumDurationDays: zod_1.z.coerce.number().int().min(30).max(365).optional(),
+    premiumTrustBonus: zod_1.z.coerce.number().int().min(0).max(200).optional(),
     freePointsCap: zod_1.z.coerce.number().int().min(0).max(100000).optional(),
     repaymentReceivingOperator: zod_1.z.enum(["AIRTEL_MONEY", "MOOV_MONEY"]).optional(),
     repaymentReceivingPhone: zod_1.z.string().min(6).max(20).optional(),

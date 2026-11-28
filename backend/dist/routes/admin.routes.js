@@ -3,6 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
+const points_service_1 = require("../modules/points/points.service");
 const errors_1 = require("../errors");
 const errors_2 = require("../errors");
 const admin_verification_service_1 = require("../modules/verification/admin-verification.service");
@@ -11,7 +12,7 @@ const express_1 = require("express");
 const auth_1 = require("../middleware/auth");
 const requireAdmin_1 = require("../middleware/requireAdmin");
 const repayment_service_1 = require("../modules/repayments/repayment.service");
-const points_service_1 = require("../modules/points/points.service");
+const points_service_2 = require("../modules/points/points.service");
 const risk_service_1 = require("../modules/risk/risk.service");
 const blacklist_service_1 = require("../modules/blacklist/blacklist.service");
 const wallet_service_1 = require("../modules/wallet/wallet.service");
@@ -174,7 +175,7 @@ router.post("/users/:id/bonus", requireSuperAdmin_1.requireSuperAdmin, async (re
             return res.status(400).json({ error: "Écris un message de 3 à 280 caractères pour le client." });
         }
         const userId = req.params.id;
-        const result = await (0, points_service_1.addPoints)(userId, delta, "bonus_admin");
+        const result = await (0, points_service_2.addPoints)(userId, delta, "bonus_admin");
         await (0, audit_service_1.logAction)({
             adminId: req.auth.userId,
             action: "points_bonus",
@@ -263,7 +264,7 @@ router.post("/gifts", requireSuperAdmin_1.requireSuperAdmin, async (req, res) =>
         for (const id of recipientIds) {
             try {
                 if (type === "POINTS")
-                    await (0, points_service_1.addPoints)(id, value, "cadeau_admin");
+                    await (0, points_service_2.addPoints)(id, value, "cadeau_admin");
                 else
                     await (0, wallet_service_1.creditWallet)(id, value, "cadeau_admin");
                 await (0, notification_service_1.notifyUser)(id, "gift", { text, reward });
@@ -383,19 +384,22 @@ router.post("/users/:id/premium", async (req, res) => {
         const { isPremium, durationDays } = req.body;
         const before = await client_1.prisma.user.findUniqueOrThrow({ where: { id: req.params.id } });
         const settings = await client_1.prisma.appSettings.findUniqueOrThrow({ where: { id: "singleton" } });
-        // Activation manuelle par un admin : même durée qu'un abonnement trimestriel
-        // (il n'existe plus d'accès à vie). Prolonge depuis l'échéance en cours.
+        // Activation manuelle par un admin : durée mensuelle (paramètre), prolonge depuis l'échéance en cours.
+        // Le cadeau de bienvenue s'applique une seule fois par compte, comme au paiement.
         const user = await client_1.prisma.user.update({
             where: { id: req.params.id },
             data: {
                 isPremium: !!isPremium,
                 premiumSince: isPremium ? before.premiumSince ?? new Date() : before.premiumSince,
+                ...(isPremium && !before.premiumBonusGranted
+                    ? { points: { increment: settings.premiumTrustBonus ?? 20 }, premiumBonusGranted: true }
+                    : {}),
                 premiumExpiresAt: isPremium
-                    ? new Date(Math.max(Date.now(), before.premiumExpiresAt?.getTime() ?? 0) + (durationDays && [30, 90, 180, 365].includes(durationDays) ? durationDays : settings.premiumDurationDays) * 86400000)
+                    ? new Date(Math.max(Date.now(), before.premiumExpiresAt?.getTime() ?? 0) + settings.premiumDurationDays * 86400000)
                     : null,
             },
         });
-        await (0, points_service_1.recomputeCeilingForUser)(user.id);
+        await (0, points_service_2.recomputeCeilingForUser)(user.id);
         await (0, audit_service_1.logAction)({
             adminId: req.auth.userId,
             action: isPremium ? "user_premium_activate" : "user_premium_deactivate",
@@ -436,6 +440,8 @@ router.post("/users/:id/suspend", async (req, res) => {
 router.post("/users/:id/reactivate", async (req, res) => {
     try {
         const user = await (0, admin_user_service_1.reactivateUser)(req.params.id, req.auth.userId);
+        // Compte réactivé : il revient au plancher de confiance (10 points) s'il était en dessous.
+        await (0, points_service_1.normalizeUserTrustFloor)(user.id);
         res.json(user);
     }
     catch (err) {
@@ -578,7 +584,7 @@ router.get("/users/lookup-by-phone", async (req, res) => {
             where: { phone: { contains: phone } },
             include: {
                 aidRequests: {
-                    where: { status: { in: ["ACCEPTED", "DISBURSED", "LATE"] } },
+                    where: { status: { in: ["DISBURSED", "LATE"] } },
                     include: { repayments: true },
                     orderBy: { createdAt: "desc" },
                 },

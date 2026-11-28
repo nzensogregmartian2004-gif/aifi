@@ -8,7 +8,7 @@ import MobileMoneyPayModal from "../components/MobileMoneyPayModal";
 import HelpDocModal from "../components/HelpDocModal";
 import { colors, money } from "../theme";
 
-const REPAYABLE_STATUSES = ["ACCEPTED", "DISBURSED", "LATE"];
+const REPAYABLE_STATUSES = ["DISBURSED", "LATE"];
 
 export default function AidRequestsScreen({ navigation }) {
   const { t, i18n } = useTranslation();
@@ -81,7 +81,7 @@ export default function AidRequestsScreen({ navigation }) {
               )}
               {item.dueDate && (() => {
                 const overdue =
-                  ["ACCEPTED", "DISBURSED", "LATE"].includes(item.status) && new Date(item.dueDate) < new Date();
+                  ["DISBURSED", "LATE"].includes(item.status) && new Date(item.dueDate) < new Date();
                 return (
                   <Text style={[styles.meta, overdue && { color: colors.danger, fontWeight: "700" }]}>
                     {overdue ? t("aids.overdue") : ""}{t("aids.dueDate", { date: new Date(item.dueDate).toLocaleDateString(i18n.language) })}

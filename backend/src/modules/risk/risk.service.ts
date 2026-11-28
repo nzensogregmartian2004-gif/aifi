@@ -9,7 +9,7 @@ import { lateState, dailyInterest, LateState } from "../finance/rules";
 export const RISK_LEVELS = ["Aucun", "Sursis", "Majoré", "Élevé"] as const;
 
 /** Demandes ouvertes pour lesquelles un remboursement est attendu. */
-const OPEN_STATUSES = ["ACCEPTED", "DISBURSED", "LATE"] as const;
+const OPEN_STATUSES = ["DISBURSED", "LATE"] as const;
 
 function levelOf(state: LateState): string {
   if (state.phase === "ON_TIME") return RISK_LEVELS[0];

@@ -1,16 +1,21 @@
 import { describe, test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import path from "path";
+import { pathToFileURL } from "node:url";
 
 // Base simulée pour le job de retard (même principe que late-penalty-once.test.ts).
-const state: any = { settings: {}, requests: [], user: {}, notifs: [] };
+const state: any = { settings: {}, requests: [], user: {}, notifs: [], repayments: [] };
 const fake: any = {
   appSettings: { findUniqueOrThrow: async () => state.settings },
   $transaction: async (fn: any) => fn(fake),
   aidRequest: {
-    updateMany: async ({ where, data }: any) => {
+    findUnique: async ({ where }: any) => {
       const r = state.requests.find((x: any) => x.id === where.id);
-      if (!r || !(r.lateDaysCharged < where.lateDaysCharged.lt)) return { count: 0 };
+      return r ? { ...r, user: { status: state.user.status } } : null;
+    },
+    updateMany: async ({ where, data }: any) => {
+      const r = state.requests.find((x: any) => x.id === where.id && x.lateDaysCharged === where.lateDaysCharged && x.lateTrustPenaltyAppliedAt === where.lateTrustPenaltyAppliedAt);
+      if (!r) return { count: 0 };
       Object.assign(r, data);
       return { count: 1 };
     },
@@ -25,26 +30,27 @@ const fake: any = {
     },
   },
   user: {
-    findUniqueOrThrow: async () => ({ points: state.user.points, isPremium: false, ceiling: 0 }),
+    findUniqueOrThrow: async () => ({ points: state.user.points, isPremium: false, premiumExpiresAt: null, ceiling: 0 }),
     findUnique: async () => ({ pushToken: null, language: "fr", pushEnabled: true }),
     update: async ({ data }: any) => {
       if (data.points?.increment !== undefined) state.user.points += data.points.increment;
       if (typeof data.points === "number") state.user.points = data.points;
-      return { points: state.user.points, isPremium: false, ceiling: 0 };
+      if (data.onTimeStreak !== undefined) state.user.onTimeStreak = data.onTimeStreak;
+      if (data.ceiling !== undefined) state.user.ceiling = data.ceiling;
+      return { points: state.user.points, isPremium: false, premiumExpiresAt: null, ceiling: state.user.ceiling ?? 0 };
     },
   },
-  repayment: { aggregate: async () => ({ _sum: { amount: 0 } }) },
+  repayment: {
+    aggregate: async () => ({ _sum: { amount: 0 } }),
+    findMany: async ({ where }: any) => state.repayments.filter((r: any) => r.aidRequestId === where.aidRequestId),
+  },
   ceilingTier: { findMany: async () => [] },
   notification: { create: async ({ data }: any) => { state.notifs.push(data); return data; } },
 };
 // Transaction simulée (exécution séquentielle) et écriture gardée sur lateDaysCharged.
 fake.$transaction = async (fn: any) => fn(fake);
 fake.aidRequest.updateMany = async ({ where, data }: any) => {
-  const r = state.requests.find((x: any) => x.id === where.id && (
-    typeof where.lateDaysCharged === "object"
-      ? x.lateDaysCharged < where.lateDaysCharged.lt
-      : x.lateDaysCharged === where.lateDaysCharged
-  ));
+  const r = state.requests.find((x: any) => x.id === where.id && x.lateDaysCharged === where.lateDaysCharged && x.lateTrustPenaltyAppliedAt === where.lateTrustPenaltyAppliedAt);
   if (!r) return { count: 0 };
   Object.assign(r, data);
   return { count: 1 };
@@ -54,25 +60,26 @@ const clientPath = require.resolve(path.resolve("src/db/client.ts"));
 
 const DAY = 86400000;
 const DUE = new Date("2026-11-01T00:00:00Z");
-const at = (days: number) => new Date(DUE.getTime() + days * DAY);
+const at = (days: number) => new Date(DUE.getTime() + days * DAY + 7 * 60 * 60 * 1000);
 // Prêt : 1 000 FCFA, intérêts 300 FCFA sur une grille de 30 jours, grâce de 1 jour.
 const loan = (id: string, status = "DISBURSED", dueDate = DUE) => ({
   id, userId: "u1", status, dueDate, graceDays: 1, amount: 1000, interestAmount: 300,
   amountDue: 1300, baseAmountDue: 1300, gridDurationDays: 30,
-  lateDaysCharged: 0, lateSurchargeAmount: 0, lateNotifiedAt: null,
+  lateDaysCharged: 0, lateTrustPenaltyAppliedAt: null, lateSurchargeAmount: 0, lateNotifiedAt: null,
 });
 
 describe("retard sur plusieurs jours : montant et pénalité", () => {
   beforeEach(() => {
     state.requests = [loan("a1")];
     state.user = { status: "ACTIVE", points: 25 };
-    state.settings = { latePenaltyPoints: 10 };
+    state.settings = { latePenaltyPoints: 10, freePointsCap: 150 };
     state.notifs = [];
+    state.repayments = [];
   });
 
   test("le montant dû augmente chaque jour de retard, selon la règle de calcul", async () => {
-    const rules: any = await import(path.resolve("src/modules/finance/rules.ts"));
-    const job: any = await import(path.resolve("src/jobs/late-surcharge.job.ts"));
+    const rules: any = await import(pathToFileURL(path.resolve("src/modules/finance/rules.ts")).href);
+    const job: any = await import(pathToFileURL(path.resolve("src/jobs/late-surcharge.job.ts")).href);
     const run = job.applyLateSurcharges ?? job.default.applyLateSurcharges;
     const expected = (day: number) => {
       const s = rules.lateState(DUE, at(day), 1);
@@ -88,7 +95,7 @@ describe("retard sur plusieurs jours : montant et pénalité", () => {
   });
 
   test("relancer le job le même jour ne facture rien de plus", async () => {
-    const job: any = await import(path.resolve("src/jobs/late-surcharge.job.ts"));
+    const job: any = await import(pathToFileURL(path.resolve("src/jobs/late-surcharge.job.ts")).href);
     const run = job.applyLateSurcharges ?? job.default.applyLateSurcharges;
     await run(at(3));
     const once = { amountDue: state.requests[0].amountDue, points: state.user.points };
@@ -98,14 +105,14 @@ describe("retard sur plusieurs jours : montant et pénalité", () => {
   });
 
   test("pénalité de confiance : une seule fois par prêt, même après plusieurs jours", async () => {
-    const job: any = await import(path.resolve("src/jobs/late-surcharge.job.ts"));
+    const job: any = await import(pathToFileURL(path.resolve("src/jobs/late-surcharge.job.ts")).href);
     const run = job.applyLateSurcharges ?? job.default.applyLateSurcharges;
     for (const day of [2, 3, 4, 5, 6]) await run(at(day));
     assert.equal(state.user.points, 15, "25 - 10 = 15, une seule déduction");
   });
 
   test("le plancher de 10 points est respecté pour tous les niveaux", async () => {
-    const job: any = await import(path.resolve("src/jobs/late-surcharge.job.ts"));
+    const job: any = await import(pathToFileURL(path.resolve("src/jobs/late-surcharge.job.ts")).href);
     const run = job.applyLateSurcharges ?? job.default.applyLateSurcharges;
     for (const [starting, expected] of [[15, 10], [20, 10], [10, 10], [0, 10]]) {
       state.requests = [loan(`floor-${starting}`)];
@@ -117,7 +124,7 @@ describe("retard sur plusieurs jours : montant et pénalité", () => {
 
   test("deux prêts en retard : une pénalité chacun ; rembourser l'un ne touche pas l'autre", async () => {
     state.requests = [loan("a1"), loan("a2", "DISBURSED", at(-2))];
-    const job: any = await import(path.resolve("src/jobs/late-surcharge.job.ts"));
+    const job: any = await import(pathToFileURL(path.resolve("src/jobs/late-surcharge.job.ts")).href);
     const run = job.applyLateSurcharges ?? job.default.applyLateSurcharges;
     await run(at(3));
     assert.equal(state.user.points, 10, "deux prêts en retard : le plancher est 10");

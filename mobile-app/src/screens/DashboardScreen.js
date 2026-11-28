@@ -94,6 +94,9 @@ export default function DashboardScreen({ navigation }) {
 
   // Prêts en cours avec un reste à payer : même source que le total (serveur).
   const loans = (data?.loans || []).filter((l) => l.remaining > 0);
+  // Une ancienne API peut répondre sans totalDebt : ne jamais présenter cette
+  // absence comme une dette réelle de 0 FCFA.
+  const hasDebtValue = Number.isFinite(data?.totalDebt) && data.totalDebt >= 0;
 
   return (
     <>
@@ -172,12 +175,21 @@ export default function DashboardScreen({ navigation }) {
               remboursements et avances. Jamais négative. */}
           <Card>
             <Text style={styles.debtLabel}>{t("dashboard.totalDebt", "Dette totale")}</Text>
-            <Text style={[styles.debtValue, data?.totalDebt > 0 && { color: colors.danger }]}>
-              {money(data?.totalDebt || 0)} FCFA
+            <Text style={[styles.debtValue, hasDebtValue && data.totalDebt > 0 && { color: colors.danger }]}>
+              {hasDebtValue ? `${money(data.totalDebt)} FCFA` : "—"}
             </Text>
+            {!hasDebtValue && (
+              <Text style={[styles.loanEmpty, { color: colors.danger }]}>
+                {data?.debtNeedsReviewCount > 0
+                  ? t("dashboard.debtNeedsReview", "Certaines demandes en retard doivent être vérifiées avant de calculer le total.")
+                  : t("dashboard.debtUnavailable", "Dette indisponible : actualise l'application ou réessaie plus tard.")}
+              </Text>
+            )}
 
             {loans.length === 0 ? (
-              <Text style={styles.loanEmpty}>{t("dashboard.noDebt", "Aucun prêt en cours.")}</Text>
+              data?.debtNeedsReviewCount > 0 ? null : (
+                <Text style={styles.loanEmpty}>{t("dashboard.noDebt", "Aucun prêt en cours.")}</Text>
+              )
             ) : (
               loans.map((loan) => (
                 <Pressable

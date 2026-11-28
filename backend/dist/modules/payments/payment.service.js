@@ -8,6 +8,7 @@ exports.attemptStatusRecovery = attemptStatusRecovery;
 exports.handleMypvitCallback = handleMypvitCallback;
 exports.confirmPaymentManually = confirmPaymentManually;
 exports.rejectPaymentManually = rejectPaymentManually;
+const trust_1 = require("../finance/trust");
 const errors_1 = require("../../errors");
 const client_1 = require("../../db/client");
 const mypvit_client_1 = require("./mypvit.client");
@@ -26,7 +27,7 @@ async function startRepaymentPayment(userId, aidRequestId, amount, operatorCode,
     if (aidRequest.userId !== userId) {
         throw new errors_1.AppError("AID_NOT_OWNED", "Cette aide ne t'appartient pas");
     }
-    if (!["ACCEPTED", "DISBURSED", "LATE"].includes(aidRequest.status)) {
+    if (!["DISBURSED", "LATE"].includes(aidRequest.status)) {
         throw new errors_1.AppError("AID_NOT_REPAYABLE", "Cette aide n'est pas en attente de remboursement");
     }
     if (!amount || amount <= 0) {
@@ -135,6 +136,8 @@ async function activatePremiumSubscription(userId, deps = {}) {
     const settings = await db.appSettings.findUniqueOrThrow({ where: { id: "singleton" } });
     const expiresAt = new Date(base);
     expiresAt.setDate(expiresAt.getDate() + settings.premiumDurationDays);
+    // Cadeau AIFI+ : une seule fois par compte, ajouté dans la même écriture que l'activation.
+    const giftPoints = (0, trust_1.premiumGiftFor)(user, settings.premiumTrustBonus ?? 20);
     // Seule écriture critique : si elle échoue, rien n'a été prolongé, le rejeu est sans risque.
     await db.user.update({
         where: { id: userId },
@@ -142,6 +145,8 @@ async function activatePremiumSubscription(userId, deps = {}) {
             isPremium: true,
             premiumSince: user.premiumSince ?? now,
             premiumExpiresAt: expiresAt,
+            points: { increment: giftPoints },
+            premiumBonusGranted: giftPoints > 0 ? true : user.premiumBonusGranted,
         },
     });
     // À partir d'ici la prolongation est acquise. Une erreur annexe ne doit JAMAIS remonter :

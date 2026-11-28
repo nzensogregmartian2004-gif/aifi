@@ -615,7 +615,7 @@ router.get("/users/lookup-by-phone", async (req, res) => {
       where: { phone: { contains: phone } },
       include: {
         aidRequests: {
-          where: { status: { in: ["ACCEPTED", "DISBURSED", "LATE"] } },
+          where: { status: { in: ["DISBURSED", "LATE"] } },
           include: { repayments: true },
           orderBy: { createdAt: "desc" },
         },

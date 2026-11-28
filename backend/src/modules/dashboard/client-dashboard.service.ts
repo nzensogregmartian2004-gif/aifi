@@ -2,7 +2,8 @@ import { prisma } from "../../db/client";
 import { effectivePoints } from "../ceilings/ceiling.service";
 import { getAvailableCeiling } from "../aid-requests/aid-request.service";
 import { getWalletBalance } from "../wallet/wallet.service";
-import { isPremiumActive, remainingDue } from "../finance/trust";
+import { isPremiumActive } from "../finance/trust";
+import { buildClientDebtSummary } from "./client-debt";
 
 const TRUST_LEVELS = [
   { minPoints: 240, label: "Excellent" },
@@ -21,40 +22,52 @@ function getTrustLevel(points: number): string {
 /**
  * Tableau de bord client.
  *
- * - `points` est TOUJOURS le niveau de confiance réel enregistré (aucun bonus
- *   d'affichage) : le haut de l'écran et le cercle montrent donc la même valeur.
- * - `totalDebt` est la somme réellement due sur les prêts en cours : montant dû
- *   (majorations de retard comprises) moins les remboursements et avances déjà
- *   enregistrés. `loans` donne le détail par prêt, sans doublon.
+ * - `totalDebt` est le solde des seuls prêts effectivement décaissés :
+ *   amountDue (frais de service et majorations déjà inclus) moins les
+ *   remboursements enregistrés. Les déclarations non confirmées ne réduisent
+ *   pas la dette.
+ * - `loans` contient le détail de ces prêts, sans double comptage.
  * - `ceilingAvailable` ne peut jamais être négatif.
  */
 export async function getClientDashboard(userId: string) {
   const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
   const settings = await prisma.appSettings.findUniqueOrThrow({ where: { id: "singleton" } });
 
-  const activeRequests = await prisma.aidRequest.findMany({
-    where: { userId, status: { in: ["ACCEPTED", "DISBURSING", "DISBURSED", "LATE"] } },
+  // ACCEPTED = autorisé mais fonds pas nécessairement envoyés.
+  // DISBURSING = envoi en cours / résultat encore incertain.
+  // La dette ne commence qu'après confirmation du décaissement (DISBURSED/LATE).
+  const debtRequests = await prisma.aidRequest.findMany({
+    where: { userId, status: { in: ["DISBURSED", "LATE"] } },
     include: { repayments: { select: { amount: true } } },
     orderBy: { dueDate: "asc" },
   });
 
-  const loans = activeRequests.map((request) => {
-    const repaid = request.repayments.reduce((sum, r) => sum + r.amount, 0);
-    return {
-      id: request.id,
-      amount: request.amount,
-      amountDue: request.amountDue,
-      repaid,
-      remaining: remainingDue(request.amountDue, repaid),
-      dueDate: request.dueDate,
-      status: request.status,
-      isLate: request.status === "LATE",
-      lateSurchargeAmount: request.lateSurchargeAmount,
-    };
-  });
+  // Un prêt ancien peut avoir été marqué LATE par une version précédente du
+  // job alors qu'il était encore ACCEPTED. Pour ces dossiers, LATE seul n'est
+  // pas une preuve de décaissement : on exige un journal de sortie confirmé.
+  const lateIds = debtRequests.filter((request) => request.status === "LATE").map((request) => request.id);
+  const confirmedLateIds = new Set<string>();
+  if (lateIds.length > 0) {
+    const [disbursementLogs, successfulPayouts] = await Promise.all([
+      prisma.auditLog.findMany({
+        where: {
+          entityType: "AidRequest",
+          entityId: { in: lateIds },
+          action: { in: ["aid_request_disburse_manual", "aid_request_disburse_auto", "aid_resolve_paid"] },
+        },
+        select: { entityId: true },
+      }),
+      prisma.paymentTransaction.findMany({
+        where: { aidRequestId: { in: lateIds }, purpose: "DISBURSEMENT", status: "SUCCESS" },
+        select: { aidRequestId: true },
+      }),
+    ]);
+    for (const log of disbursementLogs) if (log.entityId) confirmedLateIds.add(log.entityId);
+    for (const payout of successfulPayouts) if (payout.aidRequestId) confirmedLateIds.add(payout.aidRequestId);
+  }
 
-  const totalDebt = loans.reduce((sum, loan) => sum + loan.remaining, 0);
-  const nextDueDate = loans.find((loan) => loan.dueDate)?.dueDate ?? null;
+  const debt = buildClientDebtSummary(debtRequests, confirmedLateIds);
+  const nextDueDate = debt.loans.find((loan) => loan.dueDate)?.dueDate ?? null;
 
   const referralsCount = await prisma.user.count({ where: { referredById: userId } });
   const aidRequestsCount = await prisma.aidRequest.count({ where: { userId } });
@@ -74,8 +87,9 @@ export async function getClientDashboard(userId: string) {
     premiumExpiresAt: user.premiumExpiresAt,
     ceilingAllowed: user.ceiling,
     ceilingAvailable,
-    totalDebt,
-    loans,
+    totalDebt: debt.totalDebt,
+    debtNeedsReviewCount: debt.unverifiedLateCount,
+    loans: debt.loans,
     ceilingPoints: trust,
     freePointsCap: settings.freePointsCap,
     aidRequestsCount,

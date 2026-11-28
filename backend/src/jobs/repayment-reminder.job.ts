@@ -34,7 +34,7 @@ export async function sendRepaymentReminders() {
 
   const candidates = await prisma.aidRequest.findMany({
     where: {
-      status: { in: ["ACCEPTED", "DISBURSED"] },
+      status: { in: ["DISBURSED"] },
       dueDate: { not: null, lte: lookaheadLimit }, // aucun prêt n'a besoin de rappel plus de 3 jours à l'avance
     },
     select: { id: true, userId: true, amount: true, dueDate: true, durationDays: true, reminderSentAt: true },

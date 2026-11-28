@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.sendClientMessage = sendClientMessage;
 exports.sendAdminMessage = sendAdminMessage;
 exports.getThread = getThread;
+exports.countUnreadFromAdmin = countUnreadFromAdmin;
 exports.markThreadRead = markThreadRead;
 exports.listConversationsForAdmin = listConversationsForAdmin;
 const errors_1 = require("../../errors");
@@ -41,6 +42,10 @@ async function getThread(clientId) {
         where: { clientId },
         orderBy: { createdAt: "asc" },
     });
+}
+/** Nombre de messages de l'administration que le client n'a pas encore lus. */
+async function countUnreadFromAdmin(clientId) {
+    return client_1.prisma.message.count({ where: { clientId, senderRole: "ADMIN", read: false } });
 }
 async function markThreadRead(clientId, readerRole) {
     // Le client marque comme lus les messages envoyés par l'admin, et vice versa.

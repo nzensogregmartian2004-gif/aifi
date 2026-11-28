@@ -102,7 +102,9 @@
     "repay": "Rembourser",
     "pendingNotice": "Ton compte est en attente de validation par un administrateur. Tu peux consulter ton tableau de bord, mais tu ne pourras demander une aide qu'une fois ton compte validé.",
     "ceilingTitle": "Plafond",
-    "availableSum": "Somme disponible"
+    "availableSum": "Somme disponible",
+    "debtUnavailable": "Dette indisponible : actualise l'application ou réessaie plus tard.",
+    "debtNeedsReview": "Certaines demandes marquées en retard n'ont pas de preuve de décaissement. Le total doit être vérifié par l'administration."
   },
   "aids": {
     "subtitle": "Suis l'état de tes demandes et remboursements",

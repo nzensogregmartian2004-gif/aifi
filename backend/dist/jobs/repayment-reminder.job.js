@@ -32,7 +32,7 @@ async function sendRepaymentReminders() {
     const lookaheadLimit = new Date(now.getTime() + LONG_LOAN_REMINDER_WINDOW_DAYS * 24 * 60 * 60 * 1000);
     const candidates = await client_1.prisma.aidRequest.findMany({
         where: {
-            status: { in: ["ACCEPTED", "DISBURSED"] },
+            status: { in: ["DISBURSED"] },
             dueDate: { not: null, lte: lookaheadLimit }, // aucun prêt n'a besoin de rappel plus de 3 jours à l'avance
         },
         select: { id: true, userId: true, amount: true, dueDate: true, durationDays: true, reminderSentAt: true },

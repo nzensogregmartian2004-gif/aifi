@@ -102,7 +102,9 @@
     "repay": "Devolver",
     "pendingNotice": "Tu cuenta está pendiente de validación por un administrador. Puedes consultar tu panel, pero solo podrás solicitar una ayuda cuando tu cuenta esté validada.",
     "ceilingTitle": "Límite",
-    "availableSum": "Importe disponible"
+    "availableSum": "Importe disponible",
+    "debtUnavailable": "La información de la deuda no está disponible. Actualiza la aplicación o inténtalo más tarde.",
+    "debtNeedsReview": "Algunas solicitudes marcadas como atrasadas no tienen un comprobante de desembolso confirmado. Un administrador debe verificarlas antes de mostrar un total fiable."
   },
   "aids": {
     "subtitle": "Sigue el estado de tus solicitudes y devoluciones",

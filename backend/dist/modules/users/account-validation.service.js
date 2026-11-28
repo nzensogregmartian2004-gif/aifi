@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.validateAccount = validateAccount;
+const trust_1 = require("../finance/trust");
 const client_1 = require("../../db/client");
 const errors_1 = require("../../errors");
 const audit_service_1 = require("../audit/audit.service");
@@ -22,7 +23,10 @@ async function validateAccount(userId, adminId, db = client_1.prisma) {
             adminId, action: "user_validate", entityType: "User", entityId: user.id,
             before: { status: "PENDING" }, after: { status: "ACTIVE" },
         }, tx);
-        await (0, points_service_1.addPoints)(user.id, 10, "validation_compte", tx);
+        // Dès la validation, le compte est au plancher (10 points) : on complète jusqu'à 10.
+        const toFloor = Math.max(0, trust_1.TRUST_POINTS_FLOOR - user.points);
+        if (toFloor > 0)
+            await (0, points_service_1.addPoints)(user.id, toFloor, "validation_compte", tx);
         let referral = null;
         if (user.referredById) {
             const settings = await tx.appSettings.findUniqueOrThrow({ where: { id: "singleton" } });

@@ -1,5 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.PREMIUM_DURATION_DAYS = void 0;
 exports.getSettings = getSettings;
 exports.updateSettings = updateSettings;
 const errors_1 = require("../../errors");
@@ -8,6 +9,8 @@ const ceiling_service_1 = require("../ceilings/ceiling.service");
 async function getSettings() {
     return client_1.prisma.appSettings.findUniqueOrThrow({ where: { id: "singleton" } });
 }
+/** AIFI+ est un abonnement mensuel : la durée est fixée à 30 jours, non modifiable. */
+exports.PREMIUM_DURATION_DAYS = 30;
 async function updateSettings(data) {
     for (const [key, value] of Object.entries(data)) {
         if (typeof value === "number" && value < 0) {
@@ -26,6 +29,8 @@ async function updateSettings(data) {
         where: { id: "singleton" },
         data: {
             ...rest,
+            // Toujours 30 jours, quel que soit ce que l'écran envoie encore.
+            premiumDurationDays: exports.PREMIUM_DURATION_DAYS,
             ...(communityLinks !== undefined
                 ? { communityLinks: communityLinks }
                 : {}),

@@ -102,7 +102,9 @@
     "repay": "Repay",
     "pendingNotice": "Your account is awaiting validation by an administrator. You can view your dashboard, but you can only request an aid once your account is validated.",
     "ceilingTitle": "Credit limit",
-    "availableSum": "Available amount"
+    "availableSum": "Available amount",
+    "debtUnavailable": "Debt information is unavailable. Refresh the app or try again later.",
+    "debtNeedsReview": "Some requests marked overdue have no confirmed disbursement record. An administrator must verify them before a reliable total can be shown."
   },
   "aids": {
     "subtitle": "Track the status of your requests and repayments",

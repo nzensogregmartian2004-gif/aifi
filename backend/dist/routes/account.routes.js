@@ -30,6 +30,23 @@ router.post("/heartbeat", async (req, res) => {
     }
     res.json({ ok: true });
 });
+// Statut et rôle relus en base. L'app s'en sert pour se mettre à jour sans reconnexion,
+// par exemple quand l'administrateur valide le compte pendant que le client a l'app ouverte.
+router.get("/me", async (req, res) => {
+    try {
+        const user = await client_1.prisma.user.findUnique({
+            where: { id: req.auth.userId },
+            select: { id: true, name: true, role: true, status: true, isSuperAdmin: true },
+        });
+        if (!user)
+            return res.status(404).json({ error: "Utilisateur introuvable", code: "USER_NOT_FOUND" });
+        res.json({ user });
+    }
+    catch (err) {
+        console.error("[account/me] lecture impossible :", err);
+        res.status(500).json((0, errors_1.errorBody)(err));
+    }
+});
 router.post("/change-password", (0, validate_1.validateBody)(schemas_1.changePasswordSchema), async (req, res) => {
     try {
         const { currentPassword, newPassword } = req.body;

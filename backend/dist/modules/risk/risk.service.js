@@ -12,7 +12,7 @@ const rules_1 = require("../finance/rules");
  */
 exports.RISK_LEVELS = ["Aucun", "Sursis", "Majoré", "Élevé"];
 /** Demandes ouvertes pour lesquelles un remboursement est attendu. */
-const OPEN_STATUSES = ["ACCEPTED", "DISBURSED", "LATE"];
+const OPEN_STATUSES = ["DISBURSED", "LATE"];
 function levelOf(state) {
     if (state.phase === "ON_TIME")
         return exports.RISK_LEVELS[0];

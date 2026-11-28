@@ -28,7 +28,7 @@ export async function startRepaymentPayment(
   if (aidRequest.userId !== userId) {
     throw new AppError("AID_NOT_OWNED", "Cette aide ne t'appartient pas");
   }
-  if (!["ACCEPTED", "DISBURSED", "LATE"].includes(aidRequest.status)) {
+  if (!["DISBURSED", "LATE"].includes(aidRequest.status)) {
     throw new AppError("AID_NOT_REPAYABLE", "Cette aide n'est pas en attente de remboursement");
   }
   if (!amount || amount <= 0) {
