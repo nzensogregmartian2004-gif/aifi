@@ -342,7 +342,8 @@
         "standardGraceDays": "Grace days (standard clients) before surcharge",
         "flexibleDueMinPoints": "Minimum trust points to choose the repayment date",
         "latePenaltyPoints": "One-time trust penalty on the first late day (points)",
-        "flexibleDueMinDays": "Minimum selectable duration (days)"
+        "flexibleDueMinDays": "Minimum selectable duration (days)",
+        "premiumTrustBonus": "AIFI+ welcome gift (points, first subscription)"
       },
       "premiumInfo": "These settings define AIFI+ member benefits: lower fees, ceiling tiers above the free limit, late grace period and the monthly price. Access is granted by payment, or manually from a client's profile."
     },

@@ -61,7 +61,7 @@ export async function getClientDashboard(userId: string) {
   const walletBalance = await getWalletBalance(userId);
   const ceilingAvailable = Math.max(0, await getAvailableCeiling(userId));
   // Source unique du niveau de confiance : affiché en haut, dans le cercle, et utilisé pour le palier.
-  const trust = effectivePoints(user.points, user.isPremium, settings.freePointsCap);
+  const trust = effectivePoints(user.points, isPremiumActive(user, new Date()), settings.freePointsCap);
 
   return {
     name: user.name,

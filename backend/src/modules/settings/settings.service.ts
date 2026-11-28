@@ -22,6 +22,7 @@ interface SettingsUpdate {
   latePenaltyPoints?: number;
   premiumPrice?: number;
   premiumDurationDays?: number;
+  premiumTrustBonus?: number;
   freePointsCap?: number;
   // Numéro sur lequel le business reçoit les remboursements déclarés
   // manuellement par les clients (affiché côté client avant déclaration).

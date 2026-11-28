@@ -25,6 +25,7 @@ const SETTINGS_FIELDS = [
 const PREMIUM_SETTINGS_FIELDS = [
   { key: "premiumPrice", label: "admin.settings.fields.premiumPrice" },
   { key: "premiumDurationDays", label: "admin.settings.fields.premiumDurationDays" },
+  { key: "premiumTrustBonus", label: "admin.settings.fields.premiumTrustBonus" },
   { key: "premiumServiceFeePercent", label: "admin.settings.fields.premiumServiceFeePercent" },
   { key: "freePointsCap", label: "admin.settings.fields.freePointsCap" },
   { key: "premiumGraceDays", label: "admin.settings.fields.premiumGraceDays" },

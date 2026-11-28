@@ -150,6 +150,7 @@ export const settingsUpdateSchema = z.object({
   latePenaltyPoints: z.coerce.number().int().min(0).max(1000).optional(),
   premiumPrice: z.coerce.number().int().min(0).max(1_000_000).optional(),
   premiumDurationDays: z.coerce.number().int().min(30).max(365).optional(),
+  premiumTrustBonus: z.coerce.number().int().min(0).max(200).optional(),
   freePointsCap: z.coerce.number().int().min(0).max(100_000).optional(),
   repaymentReceivingOperator: z.enum(["AIRTEL_MONEY", "MOOV_MONEY"]).optional(),
   repaymentReceivingPhone: z.string().min(6).max(20).optional(),

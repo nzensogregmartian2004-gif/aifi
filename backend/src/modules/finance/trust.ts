@@ -32,3 +32,10 @@ export function isPremiumActive(
 export function remainingDue(amountDue: number, totalRepaid: number): number {
   return Math.max(0, amountDue - totalRepaid);
 }
+/**
+ * Points offerts à l'activation d'AIFI+ : une seule fois par compte, sur le premier abonnement.
+ * Ce cadeau est définitivement acquis : il n'est pas retiré à l'expiration.
+ */
+export function premiumGiftFor(user: { premiumBonusGranted?: boolean | null }, giftSetting: number): number {
+  return user.premiumBonusGranted ? 0 : giftSetting;
+}

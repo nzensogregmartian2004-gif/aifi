@@ -342,7 +342,8 @@
         "standardGraceDays": "Dias de tolerância (clientes simples) antes do acréscimo",
         "flexibleDueMinPoints": "Pontos de confiança mínimos para escolher a data de reembolso",
         "latePenaltyPoints": "Penalização de confiança única no primeiro dia de atraso (pontos)",
-        "flexibleDueMinDays": "Duração mínima escolhível (dias)"
+        "flexibleDueMinDays": "Duração mínima escolhível (dias)",
+        "premiumTrustBonus": "Oferta de boas-vindas AIFI+ (pontos, 1.ª subscrição)"
       },
       "premiumInfo": "Estas definições determinam os benefícios dos membros AIFI+: taxas reduzidas, escalões de teto acima do limite gratuito, período de tolerância e preço da subscrição mensal. O acesso é concedido por pagamento ou manualmente a partir da ficha do cliente."
     },

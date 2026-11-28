@@ -1,14 +1,18 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { displayedTrust, effectivePoints } from "./rules";
+import { premiumGiftFor } from "./trust";
 
-describe("AIFI+ : niveau de confiance affiché et plafond", () => {
-  test("au niveau 10, AIFI+ affiche 30", () => {
-    assert.equal(displayedTrust(10, true), 30);
-    assert.equal(effectivePoints(10, true, 150), 30);
+describe("cadeau AIFI+ : une seule fois, définitivement acquis", () => {
+  test("premier abonnement : le cadeau (20 par défaut) est offert", () => {
+    assert.equal(premiumGiftFor({ premiumBonusGranted: false }, 20), 20);
   });
-  test("sans AIFI+, rien n'est ajouté et le plafond reste plafonné", () => {
-    assert.equal(displayedTrust(10, false), 10);
-    assert.equal(effectivePoints(200, false, 150), 150);
+  test("cadeau réglable dans l'admin : 35 au lieu de 20", () => {
+    assert.equal(premiumGiftFor({ premiumBonusGranted: false }, 35), 35);
+  });
+  test("renouvellement ou nouvel abonnement : plus de cadeau", () => {
+    assert.equal(premiumGiftFor({ premiumBonusGranted: true }, 20), 0);
+  });
+  test("cadeau déjà reçu, même après expiration : aucun nouveau cadeau", () => {
+    assert.equal(premiumGiftFor({ premiumBonusGranted: true }, 20), 0);
   });
 });

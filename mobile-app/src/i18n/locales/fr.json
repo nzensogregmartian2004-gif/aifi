@@ -342,7 +342,8 @@
         "standardGraceDays": "Jours de grâce (clients simples) avant majoration",
         "flexibleDueMinPoints": "Points de confiance minimum pour choisir sa date de remboursement",
         "latePenaltyPoints": "Pénalité de confiance unique au premier jour de retard (points)",
-        "flexibleDueMinDays": "Durée minimale choisissable (jours)"
+        "flexibleDueMinDays": "Durée minimale choisissable (jours)",
+        "premiumTrustBonus": "Cadeau de bienvenue AIFI+ (points, 1er abonnement)"
       },
       "premiumInfo": "Ces réglages définissent les avantages des membres AIFI+ : frais réduits, paliers de plafond au-delà de la limite gratuite, sursis de retard et prix de l'abonnement mensuel. L'accès est accordé par paiement, ou manuellement depuis la fiche d'un client."
     },

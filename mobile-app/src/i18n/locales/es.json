@@ -342,7 +342,8 @@
         "standardGraceDays": "Días de gracia (clientes estándar) antes del recargo",
         "flexibleDueMinPoints": "Puntos de confianza mínimos para elegir la fecha de devolución",
         "latePenaltyPoints": "Penalización de confianza única el primer día de retraso (puntos)",
-        "flexibleDueMinDays": "Duración mínima elegible (días)"
+        "flexibleDueMinDays": "Duración mínima elegible (días)",
+        "premiumTrustBonus": "Regalo de bienvenida AIFI+ (puntos, 1ª suscripción)"
       },
       "premiumInfo": "Estos ajustes definen las ventajas de los miembros AIFI+: tarifas reducidas, niveles de límite por encima del límite gratuito, plazo de gracia y precio de la suscripción mensual. El acceso se concede por pago o manualmente desde la ficha del cliente."
     },

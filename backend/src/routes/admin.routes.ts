@@ -408,15 +408,18 @@ router.post("/users/:id/premium", async (req, res) => {
     const { isPremium, durationDays } = req.body as { isPremium: boolean; durationDays?: number };
     const before = await prisma.user.findUniqueOrThrow({ where: { id: req.params.id as string } });
     const settings = await prisma.appSettings.findUniqueOrThrow({ where: { id: "singleton" } });
-    // Activation manuelle par un admin : même durée qu'un abonnement trimestriel
-    // (il n'existe plus d'accès à vie). Prolonge depuis l'échéance en cours.
+    // Activation manuelle par un admin : durée mensuelle (paramètre), prolonge depuis l'échéance en cours.
+    // Le cadeau de bienvenue s'applique une seule fois par compte, comme au paiement.
     const user = await prisma.user.update({
       where: { id: req.params.id as string },
       data: {
         isPremium: !!isPremium,
         premiumSince: isPremium ? before.premiumSince ?? new Date() : before.premiumSince,
+        ...(isPremium && !before.premiumBonusGranted
+          ? { points: { increment: settings.premiumTrustBonus ?? 20 }, premiumBonusGranted: true }
+          : {}),
         premiumExpiresAt: isPremium
-          ? new Date(Math.max(Date.now(), before.premiumExpiresAt?.getTime() ?? 0) + (durationDays && [30, 90, 180, 365].includes(durationDays) ? durationDays : settings.premiumDurationDays) * 86400000)
+          ? new Date(Math.max(Date.now(), before.premiumExpiresAt?.getTime() ?? 0) + settings.premiumDurationDays * 86400000)
           : null,
       },
     });

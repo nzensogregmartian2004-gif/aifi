@@ -17,7 +17,7 @@ export async function addPoints(userId: string, delta: number, reason: string, d
     await db.user.update({ where: { id: userId }, data: { points: clampedPoints } });
   }
 
-  const newCeiling = await computeCeiling(clampedPoints, isPremiumActive(user, new Date()), db);
+  const newCeiling = await computeCeiling({ ...user, points: clampedPoints }, db);
   if (newCeiling !== user.ceiling) {
     await db.user.update({ where: { id: userId }, data: { ceiling: newCeiling } });
   }
@@ -31,7 +31,7 @@ export async function addPoints(userId: string, delta: number, reason: string, d
  */
 export async function recomputeCeilingForUser(userId: string) {
   const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
-  const ceiling = await computeCeiling(user.points, isPremiumActive(user, new Date()));
+  const ceiling = await computeCeiling(user);
   if (ceiling !== user.ceiling) {
     await prisma.user.update({ where: { id: userId }, data: { ceiling } });
   }

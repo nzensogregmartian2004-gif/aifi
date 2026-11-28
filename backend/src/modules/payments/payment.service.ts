@@ -1,3 +1,4 @@
+import { premiumGiftFor } from "../finance/trust";
 import { AppError } from "../../errors";
 import { prisma } from "../../db/client";
 import { initiatePayment, generatePaymentReference, checkTransactionStatus } from "./mypvit.client";
@@ -158,6 +159,8 @@ export async function activatePremiumSubscription(
   const expiresAt = new Date(base);
   expiresAt.setDate(expiresAt.getDate() + settings.premiumDurationDays);
 
+  // Cadeau AIFI+ : une seule fois par compte, ajouté dans la même écriture que l'activation.
+  const giftPoints = premiumGiftFor(user, settings.premiumTrustBonus ?? 20);
   // Seule écriture critique : si elle échoue, rien n'a été prolongé, le rejeu est sans risque.
   await db.user.update({
     where: { id: userId },
@@ -165,6 +168,8 @@ export async function activatePremiumSubscription(
       isPremium: true,
       premiumSince: user.premiumSince ?? now,
       premiumExpiresAt: expiresAt,
+      points: { increment: giftPoints },
+      premiumBonusGranted: giftPoints > 0 ? true : user.premiumBonusGranted,
     },
   });
 
