@@ -33,7 +33,7 @@ export async function getClientDashboard(userId: string) {
   const settings = await prisma.appSettings.findUniqueOrThrow({ where: { id: "singleton" } });
 
   const activeRequests = await prisma.aidRequest.findMany({
-    where: { userId, status: { in: ["ACCEPTED", "DISBURSED", "LATE"] } },
+    where: { userId, status: { in: ["ACCEPTED", "DISBURSING", "DISBURSED", "LATE"] } },
     include: { repayments: { select: { amount: true } } },
     orderBy: { dueDate: "asc" },
   });
