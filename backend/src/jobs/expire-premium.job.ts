@@ -17,7 +17,7 @@ export async function expirePremiumSubscriptions() {
   for (const user of expired) {
     await prisma.user.update({
       where: { id: user.id },
-      data: { isPremium: false, premiumExpiresAt: null, premiumBonusCurrent: false },
+      data: { isPremium: false, premiumExpiresAt: null },
     });
     await recomputeCeilingForUser(user.id);
     await notifyUser(
