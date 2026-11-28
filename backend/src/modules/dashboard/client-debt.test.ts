@@ -31,16 +31,14 @@ test("la dette additionne les soldes des prêts décaissés et en retard", () =>
   assert.equal(summary.loans[1].isLate, true);
 });
 
-test("les prêts acceptés, en cours de décaissement ou non décaissés ne sont pas une dette", () => {
+test("une demande acceptée compte ; une demande non acceptée ne compte pas", () => {
   const summary = buildClientDebtSummary([
-    { id: "accepted", amount: 10_000, amountDue: 13_000, status: "ACCEPTED", repayments: [] },
-    { id: "disbursing", amount: 20_000, amountDue: 26_000, status: "DISBURSING", repayments: [] },
-    { id: "pending", amount: 30_000, amountDue: 39_000, status: "PENDING", repayments: [] },
-    { id: "rejected", amount: 40_000, amountDue: 52_000, status: "REJECTED", repayments: [] },
+    { id: "a", amount: 1000, amountDue: 1300, status: "ACCEPTED", repayments: [] },
+    { id: "b", amount: 1000, amountDue: 1300, status: "PENDING", repayments: [] },
+    { id: "c", amount: 1000, amountDue: 1300, status: "REJECTED", repayments: [] },
   ]);
-
-  assert.equal(summary.totalDebt, 0);
-  assert.equal(summary.loans.length, 0);
+  assert.equal(summary.totalDebt, 1300);
+  assert.equal(summary.loans.length, 1);
 });
 
 test("un prêt intégralement remboursé ne produit pas de dette négative", () => {

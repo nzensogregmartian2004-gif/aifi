@@ -44,6 +44,9 @@ export interface ClientDebtSummary {
 }
 
 
+/** Demandes acceptées : leur reste dû est affiché dans Remboursement, donc compté ici. */
+const ACCEPTED_STATUSES = ["ACCEPTED", "DISBURSING", "DISBURSED", "LATE"];
+
 /** Construit le détail des prêts dus et leur total, sans double comptage. */
 export function buildClientDebtSummary(
   requests: ReadonlyArray<ClientDebtRequest>,
@@ -53,7 +56,7 @@ export function buildClientDebtSummary(
     (request) => request.status === "LATE" && !confirmedLateIds.has(request.id)
   ).length;
   const loans = requests
-    .filter((request) => request.status === "DISBURSED" || (request.status === "LATE" && confirmedLateIds.has(request.id)))
+    .filter((request) => ACCEPTED_STATUSES.includes(request.status) && (request.status !== "LATE" || confirmedLateIds.has(request.id)))
     .map((request): ClientDebtLoan => {
       const repaid = request.repayments.reduce((sum, repayment) => sum + repayment.amount, 0);
       return {

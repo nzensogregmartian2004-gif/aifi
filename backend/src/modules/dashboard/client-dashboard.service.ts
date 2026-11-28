@@ -36,7 +36,7 @@ export async function getClientDashboard(userId: string) {
   // Dette = prêts décaissés (DISBURSED) et en retard (LATE) : exactement les prêts que
   // l'écran Remboursement permet de payer. Aucune preuve de décaissement n'est exigée ici.
   const debtRequests = await prisma.aidRequest.findMany({
-    where: { userId, status: { in: ["DISBURSED", "LATE"] } },
+    where: { userId, status: { in: ["ACCEPTED", "DISBURSING", "DISBURSED", "LATE"] } },
     include: { repayments: { select: { amount: true } } },
     orderBy: { dueDate: "asc" },
   });
