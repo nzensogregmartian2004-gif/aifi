@@ -9,8 +9,11 @@ import { AppError } from "../../errors";
  */
 
 /** Points retenus pour le plafond : niveau réel, plafonné à freePointsCap sans AIFI+. */
+/** Bonus de niveau de confiance accordé par AIFI+ : affiché ET utilisé pour le plafond. */
+export const PREMIUM_TRUST_BONUS = 20;
+
 export function effectivePoints(points: number, isPremium: boolean, freePointsCap: number): number {
-  return isPremium ? points : Math.min(points, freePointsCap);
+  return isPremium ? points + PREMIUM_TRUST_BONUS : Math.min(points, freePointsCap);
 }
 
 export interface TierRow {

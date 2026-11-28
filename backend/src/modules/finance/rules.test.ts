@@ -32,7 +32,7 @@ describe("points retenus pour le plafond", () => {
     assert.equal(effectivePoints(120, false, 150), 120);
   });
   test("avec AIFI+, les points ne sont pas plafonnés", () => {
-    assert.equal(effectivePoints(240, true, 150), 240);
+    assert.equal(effectivePoints(240, true, 150), 260); // AIFI+ : +20 de niveau de confiance
   });
 });
 

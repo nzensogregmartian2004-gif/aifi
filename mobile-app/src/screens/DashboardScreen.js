@@ -20,6 +20,7 @@ export default function DashboardScreen({ navigation }) {
   const { t, i18n } = useTranslation();
   const { user, refreshUser } = useAuth();
   const [data, setData] = useState(null);
+  const [debtRows, setDebtRows] = useState(null);
   const [settings, setSettings] = useState(null);
   const [ceilingTiers, setCeilingTiers] = useState([]);
   const [durationTiers, setDurationTiers] = useState([]);
@@ -33,7 +34,27 @@ export default function DashboardScreen({ navigation }) {
 
   const isPending = user?.status === "PENDING";
 
+  // Dette : mêmes demandes et même calcul que l'écran Remboursement (reste dû par demande).
+  const loadDebt = useCallback(() => {
+    api.get("/client/aid-requests")
+      .then(({ data: list }) => {
+        const DEBT_STATUSES = ["ACCEPTED", "DISBURSING", "DISBURSED", "LATE"];
+        setDebtRows(
+          (list || [])
+            .filter((r) => DEBT_STATUSES.includes(r.status))
+            .map((r) => ({
+              id: r.id,
+              dueDate: r.dueDate,
+              isLate: r.status === "LATE",
+              remaining: Math.max(0, r.amountDue - (r.repayments || []).reduce((s, x) => s + x.amount, 0)),
+            }))
+        );
+      })
+      .catch(() => setDebtRows(null));
+  }, []);
+
   const load = useCallback(async () => {
+    loadDebt();
     refreshUser(); // statut du compte à jour (bouton « Demander une aide » et bannière)
     try {
       const { data } = await api.get("/client/dashboard");
@@ -59,6 +80,7 @@ export default function DashboardScreen({ navigation }) {
       api.get("/notifications/unread-count").then(({ data }) => setUnread(data.count)).catch(() => {});
       api.get("/client/messages/unread-count").then(({ data }) => setMessagesUnread(data.count)).catch(() => {});
       api.get("/client/dashboard").then(({ data }) => setData(data)).catch(() => {});
+      loadDebt();
     }, 15000);
     return () => clearInterval(id);
   }, []);
@@ -93,10 +115,12 @@ export default function DashboardScreen({ navigation }) {
   }
 
   // Prêts en cours avec un reste à payer : même source que le total (serveur).
+  // Source unique : le total et les prêts viennent de la réponse du tableau de bord (serveur).
   const loans = (data?.loans || []).filter((l) => l.remaining > 0);
+  const debtTotal = typeof data?.totalDebt === "number" ? data.totalDebt : null;
   // Une ancienne API peut répondre sans totalDebt : ne jamais présenter cette
   // absence comme une dette réelle de 0 FCFA.
-  const hasDebtValue = Number.isFinite(data?.totalDebt) && data.totalDebt >= 0;
+  const hasDebtValue = debtTotal !== null;
 
   return (
     <>
@@ -169,14 +193,10 @@ export default function DashboardScreen({ navigation }) {
         <Card><Text style={{ color: colors.danger }}>{error}</Text></Card>
       )}
 
-      {data && (
-        <>
-          {/* Dette totale réelle : montant dû (majorations comprises) moins les
-              remboursements et avances. Jamais négative. */}
-          <Card>
+      <Card>
             <Text style={styles.debtLabel}>{t("dashboard.totalDebt", "Dette totale")}</Text>
-            <Text style={[styles.debtValue, hasDebtValue && data.totalDebt > 0 && { color: colors.danger }]}>
-              {hasDebtValue ? `${money(data.totalDebt)} FCFA` : "—"}
+            <Text style={[styles.debtValue, hasDebtValue && debtTotal > 0 && { color: colors.danger }]}>
+              {hasDebtValue ? `${money(debtTotal)} FCFA` : "—"}
             </Text>
             {!hasDebtValue && (
               <Text style={[styles.loanEmpty, { color: colors.danger }]}>
@@ -213,6 +233,11 @@ export default function DashboardScreen({ navigation }) {
               ))
             )}
           </Card>
+
+      {data && (
+        <>
+          {/* Dette totale réelle : montant dû (majorations comprises) moins les
+              remboursements et avances. Jamais négative. */}
 
           <View style={{ flexDirection: "row", gap: 10, marginBottom: 10 }}>
             <StatTile label={t("dashboard.ceilingTitle")} value={`${money(data.ceilingAllowed)} FCFA`} />

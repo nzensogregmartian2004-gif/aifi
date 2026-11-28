@@ -32,42 +32,15 @@ function getTrustLevel(points) {
 async function getClientDashboard(userId) {
     const user = await client_1.prisma.user.findUniqueOrThrow({ where: { id: userId } });
     const settings = await client_1.prisma.appSettings.findUniqueOrThrow({ where: { id: "singleton" } });
-    // ACCEPTED = autorisé mais fonds pas nécessairement envoyés.
-    // DISBURSING = envoi en cours / résultat encore incertain.
-    // La dette ne commence qu'après confirmation du décaissement (DISBURSED/LATE).
+    // Dette = prêts décaissés (DISBURSED) et en retard (LATE) : exactement les prêts que
+    // l'écran Remboursement permet de payer. Aucune preuve de décaissement n'est exigée ici.
     const debtRequests = await client_1.prisma.aidRequest.findMany({
         where: { userId, status: { in: ["DISBURSED", "LATE"] } },
         include: { repayments: { select: { amount: true } } },
         orderBy: { dueDate: "asc" },
     });
-    // Un prêt ancien peut avoir été marqué LATE par une version précédente du
-    // job alors qu'il était encore ACCEPTED. Pour ces dossiers, LATE seul n'est
-    // pas une preuve de décaissement : on exige un journal de sortie confirmé.
-    const lateIds = debtRequests.filter((request) => request.status === "LATE").map((request) => request.id);
-    const confirmedLateIds = new Set();
-    if (lateIds.length > 0) {
-        const [disbursementLogs, successfulPayouts] = await Promise.all([
-            client_1.prisma.auditLog.findMany({
-                where: {
-                    entityType: "AidRequest",
-                    entityId: { in: lateIds },
-                    action: { in: ["aid_request_disburse_manual", "aid_request_disburse_auto", "aid_resolve_paid"] },
-                },
-                select: { entityId: true },
-            }),
-            client_1.prisma.paymentTransaction.findMany({
-                where: { aidRequestId: { in: lateIds }, purpose: "DISBURSEMENT", status: "SUCCESS" },
-                select: { aidRequestId: true },
-            }),
-        ]);
-        for (const log of disbursementLogs)
-            if (log.entityId)
-                confirmedLateIds.add(log.entityId);
-        for (const payout of successfulPayouts)
-            if (payout.aidRequestId)
-                confirmedLateIds.add(payout.aidRequestId);
-    }
-    const debt = (0, client_debt_1.buildClientDebtSummary)(debtRequests, confirmedLateIds);
+    const lateIds = new Set(debtRequests.filter((r) => r.status === "LATE").map((r) => r.id));
+    const debt = (0, client_debt_1.buildClientDebtSummary)(debtRequests, lateIds);
     const nextDueDate = debt.loans.find((loan) => loan.dueDate)?.dueDate ?? null;
     const referralsCount = await client_1.prisma.user.count({ where: { referredById: userId } });
     const aidRequestsCount = await client_1.prisma.aidRequest.count({ where: { userId } });
