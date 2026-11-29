@@ -109,7 +109,10 @@
     "loansOne": "You have 1 active loan",
     "loansMany": "You have {{count}} active loans",
     "loansLateSuffix": ", {{late}} overdue.",
-    "loansRemaining": "Remaining to pay: {{amount}} FCFA"
+    "loansRemaining": "Remaining to pay: {{amount}} FCFA",
+    "loansLoading": "Loading your loans…",
+    "loansError": "Could not load your loans. Tap to retry.",
+    "loansServerOld": "Server out of date: your loans cannot be read."
   },
   "aids": {
     "subtitle": "Track the status of your requests and repayments",

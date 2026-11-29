@@ -109,7 +109,10 @@
     "loansOne": "Tens 1 empréstimo em curso",
     "loansMany": "Tens {{count}} empréstimos em curso",
     "loansLateSuffix": ", dos quais {{late}} em atraso.",
-    "loansRemaining": "Restante a pagar: {{amount}} FCFA"
+    "loansRemaining": "Restante a pagar: {{amount}} FCFA",
+    "loansLoading": "A carregar os teus empréstimos…",
+    "loansError": "Não foi possível carregar os teus empréstimos. Toca para tentar de novo.",
+    "loansServerOld": "Servidor desatualizado: não é possível ler os teus empréstimos."
   },
   "aids": {
     "subtitle": "Acompanha o estado dos teus pedidos e reembolsos",

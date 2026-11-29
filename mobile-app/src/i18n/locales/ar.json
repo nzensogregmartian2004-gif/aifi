@@ -109,7 +109,10 @@
     "loansOne": "لديك قرض جارٍ واحد",
     "loansMany": "لديك {{count}} قروض جارية",
     "loansLateSuffix": "، منها {{late}} متأخر.",
-    "loansRemaining": "المتبقي للدفع: {{amount}} FCFA"
+    "loansRemaining": "المتبقي للدفع: {{amount}} FCFA",
+    "loansLoading": "جارٍ تحميل قروضك…",
+    "loansError": "تعذّر تحميل قروضك. اضغط لإعادة المحاولة.",
+    "loansServerOld": "الخادم غير محدَّث: لا يمكن قراءة قروضك."
   },
   "aids": {
     "subtitle": "تابع حالة طلباتك وسداداتك",

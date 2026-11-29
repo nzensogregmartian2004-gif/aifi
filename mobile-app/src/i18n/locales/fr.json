@@ -109,7 +109,10 @@
     "loansOne": "Vous avez 1 prêt en cours",
     "loansMany": "Vous avez {{count}} prêts en cours",
     "loansLateSuffix": ", dont {{late}} en retard.",
-    "loansRemaining": "Reste à payer : {{amount}} FCFA"
+    "loansRemaining": "Reste à payer : {{amount}} FCFA",
+    "loansLoading": "Chargement de tes prêts…",
+    "loansError": "Impossible de charger tes prêts. Appuie pour réessayer.",
+    "loansServerOld": "Serveur non à jour : tes prêts ne peuvent pas être lus."
   },
   "aids": {
     "subtitle": "Suis l'état de tes demandes et remboursements",

@@ -109,7 +109,10 @@
     "loansOne": "Tienes 1 préstamo en curso",
     "loansMany": "Tienes {{count}} préstamos en curso",
     "loansLateSuffix": ", de los cuales {{late}} con retraso.",
-    "loansRemaining": "Restante por pagar: {{amount}} FCFA"
+    "loansRemaining": "Restante por pagar: {{amount}} FCFA",
+    "loansLoading": "Cargando tus préstamos…",
+    "loansError": "No se pudieron cargar tus préstamos. Toca para reintentar.",
+    "loansServerOld": "Servidor desactualizado: no se pueden leer tus préstamos."
   },
   "aids": {
     "subtitle": "Sigue el estado de tus solicitudes y devoluciones",

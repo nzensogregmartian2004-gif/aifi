@@ -52,6 +52,12 @@ export default function DashboardScreen({ navigation }) {
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
+  // Relecture régulière : le compteur suit les prêts sans attendre un retour sur l'écran.
+  useEffect(() => {
+    const id = setInterval(() => { load(); }, 30000);
+    return () => clearInterval(id);
+  }, [load]);
+
   // Temps réel : notifications et messages de l'administration rafraîchis toutes
   // les 15 secondes, pour que le point rouge apparaisse dès la réception.
   useEffect(() => {
@@ -138,9 +144,27 @@ export default function DashboardScreen({ navigation }) {
         </View>
       )}
 
-      {data && (() => {
+      {(() => {
+        if (!data) {
+          return (
+            <Pressable onPress={() => load()}>
+              <Card>
+                <Text style={{ color: colors.ink, fontWeight: "700" }}>
+                  {error ? t("dashboard.loansError") : t("dashboard.loansLoading")}
+                </Text>
+              </Card>
+            </Pressable>
+          );
+        }
+        if (data.loans === undefined) {
+          return (
+            <Card>
+              <Text style={{ color: colors.danger, fontWeight: "700" }}>{t("dashboard.loansServerOld")}</Text>
+            </Card>
+          );
+        }
         // Compteur des prêts dus : bordure rouge si au moins un prêt est en retard, bleue sinon.
-        const owing = (data.loans || []).filter((l) => l.remaining > 0);
+        const owing = data.loans.filter((l) => l.remaining > 0);
         const count = owing.length;
         const late = owing.filter((l) => l.isLate).length;
         const borderColor = late > 0 ? colors.danger : count > 0 ? "#2563EB" : colors.line;
