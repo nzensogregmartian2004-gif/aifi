@@ -92,10 +92,6 @@ export default function DashboardScreen({ navigation }) {
     setRefreshing(false);
   }
 
-  // Le tableau de bord affiche uniquement le total fourni par le backend.
-  const debtTotal = typeof data?.totalDebt === "number" ? data.totalDebt : null;
-  const hasDebtValue = debtTotal !== null;
-
   return (
     <>
     <ScrollView
@@ -138,7 +134,6 @@ export default function DashboardScreen({ navigation }) {
           <Seal points={data.points} size={48} />
           <View style={{ marginLeft: 14, flex: 1 }}>
             <Text style={styles.trustLabel}>{t("dashboard.trustLevel")}</Text>
-            <Text style={styles.trustValue}>{data.trustLevel}</Text>
           </View>
         </View>
       )}
@@ -166,18 +161,6 @@ export default function DashboardScreen({ navigation }) {
       {!!error && (
         <Card><Text style={{ color: colors.danger }}>{error}</Text></Card>
       )}
-
-      <Card>
-            <Text style={styles.debtLabel}>{t("dashboard.totalDebt", "Dette totale")}</Text>
-            <Text style={[styles.debtValue, hasDebtValue && debtTotal > 0 && { color: colors.danger }]}>
-              {hasDebtValue ? `${money(debtTotal)} FCFA` : "—"}
-            </Text>
-            {!hasDebtValue && (
-              <Text style={[styles.loanEmpty, { color: colors.danger }]}>
-                {t("dashboard.debtUnavailable", "Dette indisponible : actualise l'application ou réessaie plus tard.")}
-              </Text>
-            )}
-          </Card>
 
       {data && (
         <>
