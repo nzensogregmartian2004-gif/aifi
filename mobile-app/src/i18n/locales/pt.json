@@ -104,7 +104,12 @@
     "ceilingTitle": "Limite",
     "availableSum": "Valor disponível",
     "debtUnavailable": "Os dados da dívida não estão disponíveis. Atualiza a aplicação ou tenta novamente mais tarde.",
-    "debtNeedsReview": "Alguns pedidos marcados como atrasados não têm comprovativo de desembolso confirmado. Um administrador deve verificá-los antes de apresentar um total fiável."
+    "debtNeedsReview": "Alguns pedidos marcados como atrasados não têm comprovativo de desembolso confirmado. Um administrador deve verificá-los antes de apresentar um total fiável.",
+    "loansNone": "Não tens nenhum empréstimo em curso",
+    "loansOne": "Tens 1 empréstimo em curso",
+    "loansMany": "Tens {{count}} empréstimos em curso",
+    "loansLateSuffix": ", dos quais {{late}} em atraso.",
+    "loansRemaining": "Restante a pagar: {{amount}} FCFA"
   },
   "aids": {
     "subtitle": "Acompanha o estado dos teus pedidos e reembolsos",

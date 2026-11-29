@@ -131,12 +131,40 @@ export default function DashboardScreen({ navigation }) {
 
       {data && (
         <View style={styles.trustRow}>
-          <Seal points={data.points} size={48} />
-          <View style={{ marginLeft: 14, flex: 1 }}>
+          <View style={{ flex: 1 }}>
             <Text style={styles.trustLabel}>{t("dashboard.trustLevel")}</Text>
+            <Text style={styles.trustValue}>{data.trustLevel}</Text>
           </View>
         </View>
       )}
+
+      {data && (() => {
+        // Compteur des prêts dus : bordure rouge si au moins un prêt est en retard, bleue sinon.
+        const owing = (data.loans || []).filter((l) => l.remaining > 0);
+        const count = owing.length;
+        const late = owing.filter((l) => l.isLate).length;
+        const borderColor = late > 0 ? colors.danger : count > 0 ? "#2563EB" : colors.line;
+        const remainingSum = owing.reduce((sum, l) => sum + l.remaining, 0);
+        const base = count === 0
+          ? t("dashboard.loansNone")
+          : count === 1
+            ? t("dashboard.loansOne")
+            : t("dashboard.loansMany", { count });
+        return (
+          <Pressable onPress={() => navigation.navigate("Aides", { screen: "AidRequestsList" })}>
+            <Card style={{ borderWidth: 2, borderColor }}>
+              <Text style={{ color: colors.ink, fontSize: 15, fontWeight: "700" }}>
+                {base}{late > 0 ? t("dashboard.loansLateSuffix", { late }) : "."}
+              </Text>
+              {count > 0 && (
+                <Text style={{ color: colors.ink, fontSize: 18, fontWeight: "800", marginTop: 6 }}>
+                  {t("dashboard.loansRemaining", { amount: money(remainingSum) })}
+                </Text>
+              )}
+            </Card>
+          </Pressable>
+        );
+      })()}
 
       {isPending && (
         <View style={styles.pendingBanner}>

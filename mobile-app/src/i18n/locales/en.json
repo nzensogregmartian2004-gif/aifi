@@ -104,7 +104,12 @@
     "ceilingTitle": "Credit limit",
     "availableSum": "Available amount",
     "debtUnavailable": "Debt information is unavailable. Refresh the app or try again later.",
-    "debtNeedsReview": "Some requests marked overdue have no confirmed disbursement record. An administrator must verify them before a reliable total can be shown."
+    "debtNeedsReview": "Some requests marked overdue have no confirmed disbursement record. An administrator must verify them before a reliable total can be shown.",
+    "loansNone": "You have no active loan",
+    "loansOne": "You have 1 active loan",
+    "loansMany": "You have {{count}} active loans",
+    "loansLateSuffix": ", {{late}} overdue.",
+    "loansRemaining": "Remaining to pay: {{amount}} FCFA"
   },
   "aids": {
     "subtitle": "Track the status of your requests and repayments",

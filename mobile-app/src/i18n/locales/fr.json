@@ -104,7 +104,12 @@
     "ceilingTitle": "Plafond",
     "availableSum": "Somme disponible",
     "debtUnavailable": "Dette indisponible : actualise l'application ou réessaie plus tard.",
-    "debtNeedsReview": "Certaines demandes marquées en retard n'ont pas de preuve de décaissement. Le total doit être vérifié par l'administration."
+    "debtNeedsReview": "Certaines demandes marquées en retard n'ont pas de preuve de décaissement. Le total doit être vérifié par l'administration.",
+    "loansNone": "Vous n'avez aucun prêt en cours",
+    "loansOne": "Vous avez 1 prêt en cours",
+    "loansMany": "Vous avez {{count}} prêts en cours",
+    "loansLateSuffix": ", dont {{late}} en retard.",
+    "loansRemaining": "Reste à payer : {{amount}} FCFA"
   },
   "aids": {
     "subtitle": "Suis l'état de tes demandes et remboursements",

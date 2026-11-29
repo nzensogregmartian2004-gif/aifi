@@ -104,7 +104,12 @@
     "ceilingTitle": "Límite",
     "availableSum": "Importe disponible",
     "debtUnavailable": "La información de la deuda no está disponible. Actualiza la aplicación o inténtalo más tarde.",
-    "debtNeedsReview": "Algunas solicitudes marcadas como atrasadas no tienen un comprobante de desembolso confirmado. Un administrador debe verificarlas antes de mostrar un total fiable."
+    "debtNeedsReview": "Algunas solicitudes marcadas como atrasadas no tienen un comprobante de desembolso confirmado. Un administrador debe verificarlas antes de mostrar un total fiable.",
+    "loansNone": "No tienes ningún préstamo en curso",
+    "loansOne": "Tienes 1 préstamo en curso",
+    "loansMany": "Tienes {{count}} préstamos en curso",
+    "loansLateSuffix": ", de los cuales {{late}} con retraso.",
+    "loansRemaining": "Restante por pagar: {{amount}} FCFA"
   },
   "aids": {
     "subtitle": "Sigue el estado de tus solicitudes y devoluciones",
