@@ -20,7 +20,6 @@ export default function DashboardScreen({ navigation }) {
   const { t, i18n } = useTranslation();
   const { user, refreshUser } = useAuth();
   const [data, setData] = useState(null);
-  const [debtRows, setDebtRows] = useState(null);
   const [settings, setSettings] = useState(null);
   const [ceilingTiers, setCeilingTiers] = useState([]);
   const [durationTiers, setDurationTiers] = useState([]);
@@ -34,27 +33,7 @@ export default function DashboardScreen({ navigation }) {
 
   const isPending = user?.status === "PENDING";
 
-  // Dette : mêmes demandes et même calcul que l'écran Remboursement (reste dû par demande).
-  const loadDebt = useCallback(() => {
-    api.get("/client/aid-requests")
-      .then(({ data: list }) => {
-        const DEBT_STATUSES = ["ACCEPTED", "DISBURSING", "DISBURSED", "LATE"];
-        setDebtRows(
-          (list || [])
-            .filter((r) => DEBT_STATUSES.includes(r.status))
-            .map((r) => ({
-              id: r.id,
-              dueDate: r.dueDate,
-              isLate: r.status === "LATE",
-              remaining: Math.max(0, r.amountDue - (r.repayments || []).reduce((s, x) => s + x.amount, 0)),
-            }))
-        );
-      })
-      .catch(() => setDebtRows(null));
-  }, []);
-
   const load = useCallback(async () => {
-    loadDebt();
     refreshUser(); // statut du compte à jour (bouton « Demander une aide » et bannière)
     try {
       const { data } = await api.get("/client/dashboard");
@@ -80,7 +59,6 @@ export default function DashboardScreen({ navigation }) {
       api.get("/notifications/unread-count").then(({ data }) => setUnread(data.count)).catch(() => {});
       api.get("/client/messages/unread-count").then(({ data }) => setMessagesUnread(data.count)).catch(() => {});
       api.get("/client/dashboard").then(({ data }) => setData(data)).catch(() => {});
-      loadDebt();
     }, 15000);
     return () => clearInterval(id);
   }, []);
@@ -114,12 +92,8 @@ export default function DashboardScreen({ navigation }) {
     setRefreshing(false);
   }
 
-  // Prêts en cours avec un reste à payer : même source que le total (serveur).
-  // Source unique : le total et les prêts viennent de la réponse du tableau de bord (serveur).
-  const loans = (data?.loans || []).filter((l) => l.remaining > 0);
+  // Le tableau de bord affiche uniquement le total fourni par le backend.
   const debtTotal = typeof data?.totalDebt === "number" ? data.totalDebt : null;
-  // Une ancienne API peut répondre sans totalDebt : ne jamais présenter cette
-  // absence comme une dette réelle de 0 FCFA.
   const hasDebtValue = debtTotal !== null;
 
   return (
@@ -200,37 +174,8 @@ export default function DashboardScreen({ navigation }) {
             </Text>
             {!hasDebtValue && (
               <Text style={[styles.loanEmpty, { color: colors.danger }]}>
-                {data?.debtNeedsReviewCount > 0
-                  ? t("dashboard.debtNeedsReview", "Certaines demandes en retard doivent être vérifiées avant de calculer le total.")
-                  : t("dashboard.debtUnavailable", "Dette indisponible : actualise l'application ou réessaie plus tard.")}
+                {t("dashboard.debtUnavailable", "Dette indisponible : actualise l'application ou réessaie plus tard.")}
               </Text>
-            )}
-
-            {loans.length === 0 ? (
-              data?.debtNeedsReviewCount > 0 ? null : (
-                <Text style={styles.loanEmpty}>{t("dashboard.noDebt", "Aucun prêt en cours.")}</Text>
-              )
-            ) : (
-              loans.map((loan) => (
-                <Pressable
-                  key={loan.id}
-                  style={styles.loanRow}
-                  onPress={() => navigation.navigate("Aides", { screen: "AidRequestsList" })}
-                >
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.loanTitle}>
-                      {money(loan.remaining)} FCFA
-                      {loan.isLate ? <Text style={styles.loanLate}>{"  · "}{t("dashboard.late", "en retard")}</Text> : null}
-                    </Text>
-                    <Text style={styles.loanMeta}>
-                      {loan.dueDate
-                        ? `${t("dashboard.dueOn", "Échéance")} ${new Date(loan.dueDate).toLocaleDateString(i18n.language, { day: "2-digit", month: "short", year: "numeric" })}`
-                        : t("dashboard.noDueDate", "Échéance non fixée")}
-                    </Text>
-                  </View>
-                  <Ionicons name="chevron-forward" size={16} color={colors.inkSoft} />
-                </Pressable>
-              ))
             )}
           </Card>
 
