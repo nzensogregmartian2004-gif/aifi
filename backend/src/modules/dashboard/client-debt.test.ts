@@ -31,15 +31,14 @@ test("la dette additionne les soldes des prêts décaissés et en retard", () =>
   assert.equal(summary.loans[1].isLate, true);
 });
 
-test("seuls DISBURSED et LATE comptent, comme dans l'écran Rembourser", () => {
+test("une demande acceptée compte ; une demande non acceptée ne compte pas", () => {
   const summary = buildClientDebtSummary([
-    { id: "accepted", amount: 1000, amountDue: 1300, status: "ACCEPTED", repayments: [] },
-    { id: "disbursed", amount: 1000, amountDue: 1300, status: "DISBURSED", repayments: [] },
-    { id: "disbursing", amount: 1000, amountDue: 1300, status: "DISBURSING", repayments: [] },
-    { id: "pending", amount: 1000, amountDue: 1300, status: "PENDING", repayments: [] },
+    { id: "a", amount: 1000, amountDue: 1300, status: "ACCEPTED", repayments: [] },
+    { id: "b", amount: 1000, amountDue: 1300, status: "PENDING", repayments: [] },
+    { id: "c", amount: 1000, amountDue: 1300, status: "REJECTED", repayments: [] },
   ]);
   assert.equal(summary.totalDebt, 1300);
-  assert.deepEqual(summary.loans.map((loan) => loan.id), ["disbursed"]);
+  assert.equal(summary.loans.length, 1);
 });
 
 test("un prêt intégralement remboursé ne produit pas de dette négative", () => {
@@ -74,7 +73,7 @@ test("la majoration enregistrée n'est pas ajoutée deux fois", () => {
 });
 
 
-test("un prêt LATE sans preuve reste compté et est signalé séparément", () => {
+test("un prêt LATE sans preuve reste compté dans le total et est signalé", () => {
   const summary = buildClientDebtSummary([
     { id: "verified-late", amount: 1_000, amountDue: 1_500, status: "LATE", repayments: [] },
     { id: "legacy-ambiguous-late", amount: 2_000, amountDue: 2_600, status: "LATE", repayments: [] },

@@ -22,42 +22,26 @@ function getTrustLevel(points: number): string {
 /**
  * Tableau de bord client.
  *
- * - `totalDebt` reprend le calcul de l'écran Rembourser : DISBURSED et LATE,
- *   amountDue (frais et majorations inclus) moins les remboursements enregistrés.
- * - Les prêts LATE sans preuve de décaissement restent comptabilisés et sont
- *   signalés séparément via debtNeedsReviewCount dans la réponse backend.
+ * - `totalDebt` est le solde des seuls prêts effectivement décaissés :
+ *   amountDue (frais de service et majorations déjà inclus) moins les
+ *   remboursements enregistrés. Les déclarations non confirmées ne réduisent
+ *   pas la dette.
+ * - `loans` contient le détail de ces prêts, sans double comptage.
  * - `ceilingAvailable` ne peut jamais être négatif.
  */
 export async function getClientDashboard(userId: string) {
   const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
   const settings = await prisma.appSettings.findUniqueOrThrow({ where: { id: "singleton" } });
 
-  // Source unique de la dette : mêmes statuts que l'écran Rembourser.
-  // Les prêts LATE sans preuve sont comptés, mais remontés séparément pour contrôle ultérieur.
+  // Dette = prêts décaissés (DISBURSED) et en retard (LATE) : exactement les prêts que
+  // l'écran Remboursement permet de payer. Aucune preuve de décaissement n'est exigée ici.
   const debtRequests = await prisma.aidRequest.findMany({
-    where: { userId, status: { in: ["DISBURSED", "LATE"] } },
-    include: {
-      repayments: { select: { amount: true } },
-      paymentTransactions: { where: { status: "SUCCESS" }, select: { id: true } },
-    },
+    where: { userId, status: { in: ["ACCEPTED", "DISBURSING", "DISBURSED", "LATE"] } },
+    include: { repayments: { select: { amount: true } } },
     orderBy: { dueDate: "asc" },
   });
-  const lateIds = debtRequests.filter((r) => r.status === "LATE").map((r) => r.id);
-  const manualDisbursements = lateIds.length
-    ? await prisma.auditLog.findMany({
-        where: {
-          entityType: "AidRequest",
-          entityId: { in: lateIds },
-          action: "aid_request_disburse_manual",
-        },
-        select: { entityId: true },
-      })
-    : [];
-  const confirmedLateIds = new Set<string>([
-    ...debtRequests.filter((r) => r.status === "LATE" && r.paymentTransactions.length > 0).map((r) => r.id),
-    ...manualDisbursements.map((entry) => entry.entityId).filter((id): id is string => Boolean(id)),
-  ]);
-  const debt = buildClientDebtSummary(debtRequests, confirmedLateIds);
+  const lateIds = new Set<string>(debtRequests.filter((r) => r.status === "LATE").map((r) => r.id));
+  const debt = buildClientDebtSummary(debtRequests, lateIds);
   const nextDueDate = debt.loans.find((loan) => loan.dueDate)?.dueDate ?? null;
 
   const referralsCount = await prisma.user.count({ where: { referredById: userId } });

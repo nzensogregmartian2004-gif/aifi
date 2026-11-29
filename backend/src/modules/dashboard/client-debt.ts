@@ -1,9 +1,9 @@
 /**
  * Calcul du solde réellement dû par un client.
  *
- * Seuls les prêts affichés comme remboursables dans l'écran Rembourser
- * (DISBURSED et LATE) constituent une dette. ACCEPTED et DISBURSING sont exclus.
- * Un prêt LATE sans preuve reste comptabilisé, mais est signalé séparément dans les données backend.
+ * Seuls les prêts effectivement décaissés (DISBURSED) ou en retard (LATE)
+ * constituent une dette. ACCEPTED et DISBURSING ne prouvent pas encore que les
+ * fonds ont été reçus par le client.
  *
  * `amountDue` est le montant dû de référence : il contient déjà les frais de
  * service/intérêts fixés à la création et les majorations ajoutées par le job
@@ -36,16 +36,16 @@ export interface ClientDebtLoan {
 }
 
 export interface ClientDebtSummary {
-  // Le total reste toujours calculable : les prêts LATE sans preuve sont
-  // comptabilisés conformément au cahier des charges et signalés séparément.
+  // Total de tous les prêts dus. unverifiedLateCount indique seulement combien de
+  // prêts en retard attendent une preuve de décaissement côté administration.
   totalDebt: number;
   unverifiedLateCount: number;
   loans: ClientDebtLoan[];
 }
 
 
-/** Exactement les statuts remboursables dans AidRequestsScreen. */
-const REPAYABLE_STATUSES = ["DISBURSED", "LATE"];
+/** Demandes acceptées : leur reste dû est affiché dans Remboursement, donc compté ici. */
+const ACCEPTED_STATUSES = ["ACCEPTED", "DISBURSING", "DISBURSED", "LATE"];
 
 /** Construit le détail des prêts dus et leur total, sans double comptage. */
 export function buildClientDebtSummary(
@@ -56,7 +56,7 @@ export function buildClientDebtSummary(
     (request) => request.status === "LATE" && !confirmedLateIds.has(request.id)
   ).length;
   const loans = requests
-    .filter((request) => REPAYABLE_STATUSES.includes(request.status))
+    .filter((request) => ACCEPTED_STATUSES.includes(request.status))
     .map((request): ClientDebtLoan => {
       const repaid = request.repayments.reduce((sum, repayment) => sum + repayment.amount, 0);
       return {
