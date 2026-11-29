@@ -24,7 +24,7 @@
     "test:compiled": "node --test \"dist/**/*.test.js\""
   },
   "prisma": {
-    "seed": "tsx prisma/seed.ts"
+    "seed": "node --import tsx prisma/seed.ts"
   },
   "devDependencies": {
     "@types/bcrypt": "^6.0.0",
