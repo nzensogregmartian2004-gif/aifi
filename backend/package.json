@@ -14,7 +14,7 @@
     "dev": "tsx watch src/server.ts",
     "postinstall": "node ./node_modules/prisma/build/index.js generate",
     "build": "tsc",
-    "start": "prisma migrate deploy && npm run seed && node dist/server.js",
+   "start": "node ./node_modules/prisma/build/index.js migrate deploy && npm run seed && node dist/server.js",
     "prisma:migrate": "prisma migrate dev",
     "prisma:generate": "prisma generate",
     "prisma:studio": "prisma studio",
